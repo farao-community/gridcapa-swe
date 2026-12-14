@@ -81,8 +81,8 @@ class FilesServiceTest {
 
     @Test
     void createTemporaryBoundariesDirectoryErrorTest() {
-        final SweFileResource sweFileResource = new SweFileResource("test", "url_test");
-        assertThrows(SweInvalidDataException.class, () -> createTemporaryBoundariesDirectory(List.of(sweFileResource)));
+        final List<SweFileResource> sweFileResource = List.of(new SweFileResource("test", "url_test"));
+        assertThrows(SweInvalidDataException.class, () -> createTemporaryBoundariesDirectory(sweFileResource));
     }
 
     @Test

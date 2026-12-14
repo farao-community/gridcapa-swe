@@ -30,6 +30,8 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
@@ -83,22 +85,9 @@ public class DichotomyParallelizationWorker {
         }
 
         // Generate files specific for one direction (cne, cgm, voltage) and add them to the returned object (to create)
-        Path temporaryBoundariesDirectory = null;
-        String zippedLastSecureCgmesUrl = null;
-        String zippedFirstUnsecureCgmesUrl = null;
-        try {
-            temporaryBoundariesDirectory = FilesService.createTemporaryBoundariesDirectory(sweData.getBoundariesFiles());
-            zippedLastSecureCgmesUrl = cgmesExportService.buildAndExportLastSecureCgmesFiles(direction, sweData, temporaryBoundariesDirectory, dichotomyResult, sweTaskParameters);
-            if (sweTaskParameters.isExportFirstUnsecureShiftedCGM()) {
-                zippedFirstUnsecureCgmesUrl = cgmesExportService.buildAndExportFirstUnsecureCgmesFiles(direction, sweData, temporaryBoundariesDirectory, dichotomyResult, sweTaskParameters);
-            }
-        } finally {
-            try {
-                FilesService.deleteTemporaryBoundariesDirectoryIfExists(temporaryBoundariesDirectory);
-            } catch (IOException e) {
-                LOGGER.warn("An error occured while trying to delete temporary boundaries directory", e);
-            }
-        }
+        List<String> zippedCgmesUrl = generateCgmesFilesForOneDirection(sweData, direction, sweTaskParameters, dichotomyResult);
+        String zippedLastSecureCgmesUrl = zippedCgmesUrl.getFirst();
+        String zippedFirstUnsecureCgmesUrl = zippedCgmesUrl.getLast();
 
         final String highestValidStepUrl = cneFileExportService.exportCneUrl(sweData, dichotomyResult, true, direction);
         final String lowestInvalidStepUrl = cneFileExportService.exportCneUrl(sweData, dichotomyResult, false, direction);
@@ -108,4 +97,31 @@ public class DichotomyParallelizationWorker {
         // fill response for one dichotomy
         return CompletableFuture.completedFuture(new SweDichotomyResult(direction, dichotomyResult, voltageMonitoringResult, zippedLastSecureCgmesUrl, zippedFirstUnsecureCgmesUrl, highestValidStepUrl, lowestInvalidStepUrl));
     }
+
+    private List<String> generateCgmesFilesForOneDirection(final SweData sweData,
+                                                           final DichotomyDirection direction,
+                                                           final SweTaskParameters sweTaskParameters,
+                                                           final DichotomyResult<SweDichotomyValidationData> dichotomyResult) {
+        List<String> cgmesFilesUrls = new ArrayList<>();
+        Path temporaryBoundariesDirectory = null;
+        String zippedLastSecureCgmesUrl = null;
+        String zippedFirstUnsecureCgmesUrl = null;
+        try {
+            temporaryBoundariesDirectory = FilesService.createTemporaryBoundariesDirectory(sweData.getBoundariesFiles());
+            zippedLastSecureCgmesUrl = cgmesExportService.buildAndExportLastSecureCgmesFiles(direction, sweData, temporaryBoundariesDirectory, dichotomyResult, sweTaskParameters);
+            cgmesFilesUrls.add(zippedLastSecureCgmesUrl);
+            if (sweTaskParameters.isExportFirstUnsecureShiftedCGM()) {
+                zippedFirstUnsecureCgmesUrl = cgmesExportService.buildAndExportFirstUnsecureCgmesFiles(direction, sweData, temporaryBoundariesDirectory, dichotomyResult, sweTaskParameters);
+            }
+            cgmesFilesUrls.add(zippedFirstUnsecureCgmesUrl);
+        } finally {
+            try {
+                FilesService.deleteTemporaryBoundariesDirectoryIfExists(temporaryBoundariesDirectory);
+            } catch (IOException e) {
+                LOGGER.warn("An error occured while trying to delete temporary boundaries directory", e);
+            }
+        }
+        return cgmesFilesUrls;
+    }
+
 }

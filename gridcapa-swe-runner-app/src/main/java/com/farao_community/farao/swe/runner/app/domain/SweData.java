@@ -40,7 +40,25 @@ public class SweData {
     private final Map<CgmesFileType, SweFileResource> mapCgmesInputFiles;
     private final List<SweFileResource> boundariesFiles;
 
-    public SweData(String id, String runId, OffsetDateTime timestamp, ProcessType processType, Network networkEsFr, Network networkFrEs, Network networkEsPt, Network networkPtEs, CimCracCreationContext cracFrEs, CimCracCreationContext cracEsPt, String glskUrl, String jsonCracPathEsPt, String jsonCracPathFrEs, String raoParametersEsFrUrl, String raoParametersEsPtUrl, List<HvdcInformation> hvdcInformationList, Map<CgmesFileType, SweFileResource> mapCgmesInputFiles, final List<SweFileResource> boundariesFiles) {
+    public SweData(final String id,
+                   final String runId,
+                   final OffsetDateTime timestamp,
+                   final ProcessType processType,
+                   final Network networkEsFr,
+                   final Network networkFrEs,
+                   final Network networkEsPt,
+                   final Network networkPtEs,
+                   final CimCracCreationContext cracFrEs,
+                   final CimCracCreationContext cracEsPt,
+                   final String glskUrl,
+                   final String jsonCracPathEsPt,
+                   final String jsonCracPathFrEs,
+                   final String raoParametersEsFrUrl,
+                   final String raoParametersEsPtUrl,
+                   final List<HvdcInformation> hvdcInformationList,
+                   final Map<CgmesFileType, SweFileResource> mapCgmesInputFiles,
+                   final List<SweFileResource> boundariesFiles) {
+
         this.id = id;
         this.runId = runId;
         this.timestamp = timestamp;

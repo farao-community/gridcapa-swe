@@ -347,7 +347,7 @@ class CgmesExportServiceTest {
         Network network = setTestNetwork(networkFileName);
         final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), mockedBoundariesFiles);
 
-        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshTpFilesForAllTso(network,
+        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(network,
                                                                                                          sweData,
                                                                                                          new ArrayList<>(),
                                                                                                          new ArrayList<>(),
@@ -364,7 +364,7 @@ class CgmesExportServiceTest {
         final Network network = Network.read(networkFileName, getClass().getResourceAsStream(networkFileName));
         final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), mockedBoundariesFiles);
 
-        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshTpFilesForAllTso(network,
+        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(network,
                                                                                                          sweData,
                                                                                                          new ArrayList<>(),
                                                                                                          new ArrayList<>(),
@@ -388,7 +388,7 @@ class CgmesExportServiceTest {
         List<SweFileResource> boundariesFiles = List.of(sweRequest.getBoundaryEq(), sweRequest.getBoundaryTp());
         final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), boundariesFiles);
 
-        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshTpFilesForAllTso(network,
+        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(network,
                                                                                                          sweData,
                                                                                                          new ArrayList<>(),
                                                                                                          new ArrayList<>(),

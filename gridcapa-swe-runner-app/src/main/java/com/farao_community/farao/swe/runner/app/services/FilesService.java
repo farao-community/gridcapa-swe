@@ -30,6 +30,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.OffsetDateTime;
 import java.util.EnumMap;
 import java.util.List;
@@ -45,7 +46,7 @@ public class FilesService {
     public static final String CRAC_CIM_CRAC_CREATION_PARAMETERS_PT_ES_D2CC_JSON = "/crac/CimCracCreationParameters_PT-ES_D2CC.json";
     public static final String CRAC_CIM_CRAC_CREATION_PARAMETERS_FR_ES_IDCC_JSON = "/crac/CimCracCreationParameters_FR-ES_IDCC.json";
     public static final String CRAC_CIM_CRAC_CREATION_PARAMETERS_FR_ES_D2CC_JSON = "/crac/CimCracCreationParameters_FR-ES_D2CC.json";
-
+    public static final String TEMP_BOUNDARY_FILE = "tmp_boundaries_";
     private final NetworkService networkService;
 
     private final FileImporter fileImporter;
@@ -81,7 +82,10 @@ public class FilesService {
         EnumMap<CgmesFileType, SweFileResource> mapCgmesInputFiles = fillMapCgmesInputFiles(sweRequest);
         List<SweFileResource> boundariesFiles = List.of(sweRequest.getBoundaryEq(), sweRequest.getBoundaryTp());
 
-        return new SweData(sweRequest.getId(), sweRequest.getCurrentRunId(), sweRequest.getTargetProcessDateTime(), sweRequest.getProcessType(), networkEsFr, networkFrEs, networkEsPt, networkPtEs, cracCreationContextFrEs, cracCreationContextEsPt, sweRequest.getGlsk().getUrl(), jsonCracPathEsPt, jsonCracPathFrEs, raoParametersEsFrUrl, raoParametersEsPtUrl, hvdcInformationList, mapCgmesInputFiles, boundariesFiles);
+        return new SweData(sweRequest.getId(), sweRequest.getCurrentRunId(), sweRequest.getTargetProcessDateTime(),
+                sweRequest.getProcessType(), networkEsFr, networkFrEs, networkEsPt, networkPtEs, cracCreationContextFrEs,
+                cracCreationContextEsPt, sweRequest.getGlsk().getUrl(), jsonCracPathEsPt, jsonCracPathFrEs,
+                raoParametersEsFrUrl, raoParametersEsPtUrl, hvdcInformationList, mapCgmesInputFiles, boundariesFiles);
     }
 
     private EnumMap<CgmesFileType, SweFileResource> fillMapCgmesInputFiles(SweRequest sweRequest) {
@@ -101,10 +105,13 @@ public class FilesService {
 
     public static Path createTemporaryBoundariesDirectory(final List<SweFileResource> sweFileResources) {
         try {
-            final Path tempDirectory = Files.createTempDirectory("tmp_boundaries_");
+            final Path tempDirectory = Files.createTempDirectory(
+                    TEMP_BOUNDARY_FILE,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")) // Sonar - safe use of publicly writable directories
+            );
 
             LOGGER.info("Copying boundaries to temporary directory: {}", tempDirectory);
-            for (SweFileResource file : sweFileResources) {
+            for (final SweFileResource file : sweFileResources) {
                 final InputStream inputStream = new URI(file.getUrl()).toURL().openStream();
                 final File srcFile = new File(tempDirectory.toAbsolutePath() + File.separator + file.getFilename());
                 FileUtils.copyInputStreamToFile(inputStream, srcFile);
