@@ -264,7 +264,7 @@ class CgmesExportServiceTest {
         final Map<String, ByteArrayOutputStream> cgmesFiles = cgmesExportService.generateCgmesFiles(network, sweData, temporaryBoundariesPath);
 
         assertEquals(10, cgmesFiles.size());
-        assertTrue(cgmesFiles.containsKey("20230731T0030Z_2D_REE_SSH_006"));
+        assertTrue(cgmesFiles.containsKey("20230731T0030Z_2D_REE_SSH_001"));
         assertTrue(cgmesFiles.containsKey("20230731T0030Z_2D_REE_EQ_001"));
         assertTrue(cgmesFiles.containsKey("20230731T0030Z_2D_REE_TP_001"));
         assertTrue(cgmesFiles.containsKey("20230731T0030Z_2D_REN_SSH_001"));
@@ -353,7 +353,7 @@ class CgmesExportServiceTest {
                                                                                                          new ArrayList<>(),
                                                                                                          temporaryBoundariesPath);
         assertEquals(3, sshFiles.size());
-        assertTrue(sshFiles.containsKey("20230731T0030Z_2D_REE_SSH_006"));
+        assertTrue(sshFiles.containsKey("20230731T0030Z_2D_REE_SSH_001"));
         assertTrue(sshFiles.containsKey("20230731T0030Z_2D_REN_SSH_001"));
         assertTrue(sshFiles.containsKey("20230731T0030Z_2D_RTEFRANCE_SSH_001"));
     }

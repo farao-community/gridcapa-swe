@@ -239,11 +239,10 @@ public class CgmesExportService {
         tsoFilesExportParams.put(CgmesImport.BOUNDARY_LOCATION, temporaryBoundariesDirectory.toString());
         updateModelAuthorityParameter(tso, tsoFilesExportParams);
         network.write("CGMES", tsoFilesExportParams, memDataSource);
-        final int version = getMetadataModelVersion(network);
-        updateSshMetadataModel(network, inputSshIds, outputSshIds, version);
+        updateSshMetadataModel(network, inputSshIds, outputSshIds);
         for (String profile : cgmesProfile) {
             LOGGER.info("Creating CGMES file {}", profile);
-            putAndRenameFile(network.getNameOrId(), sweData, tso, memDataSource, mapFiles, profile, version);
+            putAndRenameFile(network.getNameOrId(), sweData, tso, memDataSource, mapFiles, profile);
         }
         return mapFiles;
     }
@@ -296,8 +295,7 @@ public class CgmesExportService {
 
     private void updateSshMetadataModel(Network network,
                                         List<String> inputSshIds,
-                                        List<String> outputSshIds,
-                                        int version) {
+                                        List<String> outputSshIds) {
         final CgmesMetadataModels modelsExtension = network.getExtension(CgmesMetadataModels.class);
         final String newSshId = "urn:uuid:" + CgmesExportUtil.getUniqueRandomId();
         if (modelsExtension != null && modelsExtension.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).isPresent()) {
@@ -306,7 +304,7 @@ public class CgmesExportService {
                 final Set<String> dependentOn = modelForSsh.get().getDependentOn();
                 final String initialId = modelForSsh.get().getId();
                 inputSshIds.add(initialId);
-                modelForSsh.get().clearDependencies().clearSupersedes().setVersion(version).setId(newSshId)
+                modelForSsh.get().clearDependencies().clearSupersedes().setVersion(DEFAULT_VERSION).setId(newSshId)
                         .addDependentOn(dependentOn).addSupersedes(initialId);
             }
         } else {
@@ -315,7 +313,7 @@ public class CgmesExportService {
                     .setId(newSshId)
                     .setSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS)
                     .setDescription("SSH Model")
-                    .setVersion(version)
+                    .setVersion(DEFAULT_VERSION)
                     .addProfile("http://entsoe.eu/CIM/SteadyStateHypothesis/1/1")
                     .setModelingAuthoritySet(MODELING_AUTHORITY_DEFAULT_VALUE)
                     .add()
@@ -324,37 +322,22 @@ public class CgmesExportService {
         outputSshIds.add(newSshId);
     }
 
-    private int getMetadataModelVersion(Network network) {
-        // The version of ssh should be incremented from the initial version
-        // The version in the output filename should be the same as in the "fullModel"
-        final CgmesMetadataModels modelsExtension = network.getExtension(CgmesMetadataModels.class);
-        int version = DEFAULT_VERSION;
-        if (modelsExtension != null && modelsExtension.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).isPresent()) {
-            final Optional<CgmesMetadataModel> modelForSsh = modelsExtension.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS);
-            if (modelForSsh.isPresent()) {
-                version = modelForSsh.get().getVersion() + 1;
-            }
-        }
-        return version;
-    }
-
     private void putAndRenameFile(String baseName,
                                   SweData sweData,
                                   String tso,
                                   MemDataSource memDataSource,
                                   Map<String, ByteArrayOutputStream> mapFiles,
-                                  String type,
-                                  int version) throws IOException {
+                                  String type) throws IOException {
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             final String defaultFilenameFromCgmesExport = baseName + "_" + type + ".xml";
             baos.write(memDataSource.getData(defaultFilenameFromCgmesExport));
-            final String newFileName = buildCgmesFilename(sweData, tso, type, getFormattedVersionString(version));
+            final String newFileName = buildCgmesFilename(sweData, tso, type, getFormattedVersionString());
             mapFiles.put(newFileName, baos);
         }
     }
 
-    private static String getFormattedVersionString(int version) {
-        return String.format("%03d", version);
+    private static String getFormattedVersionString() {
+        return String.format("%03d", DEFAULT_VERSION);
     }
 
     private Map<String, ByteArrayOutputStream> copyFile(SweData sweData,
@@ -362,7 +345,7 @@ public class CgmesExportService {
         try (InputStream inputStream = getInputStreamFromData(sweData, cgmesFileType);
              ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
             IOUtils.copy(inputStream, outputStream);
-            return Map.of(buildCgmesFilename(sweData, cgmesFileType.getTso(), cgmesFileType.getFileType(), getFormattedVersionString(DEFAULT_VERSION)), outputStream);
+            return Map.of(buildCgmesFilename(sweData, cgmesFileType.getTso(), cgmesFileType.getFileType(), getFormattedVersionString()), outputStream);
         }
     }
 
@@ -403,7 +386,7 @@ public class CgmesExportService {
             network.write("CGMES", SV_FILE_EXPORT_PARAMS, memDataSource);
             final String filenameFromCgmesExport = network.getNameOrId() + "_SV.xml";
             os.write(memDataSource.getData(filenameFromCgmesExport));
-            final String outputFilename = buildCgmesFilename(sweData, "CGMSWE", "SV", getFormattedVersionString(DEFAULT_VERSION)); // update version
+            final String outputFilename = buildCgmesFilename(sweData, "CGMSWE", "SV", getFormattedVersionString()); // update version
             return Map.of(outputFilename, os);
         }
     }
