@@ -81,18 +81,16 @@ import static org.mockito.Mockito.when;
  */
 @SpringBootTest
 class CgmesExportServiceTest {
-
-    private final CgmesSubset stateVariable = CgmesSubset.STATE_VARIABLES;
-    private Path boundariesDirectoryPath;
+    private static final CgmesSubset STATE_VARIABLES = CgmesSubset.STATE_VARIABLES;
 
     @Autowired
     private CgmesExportService cgmesExportService;
-
     @Mock
     private UrlValidationService urlValidationService;
-
     @Mock
     private SweData mockedSweData;
+
+    private Path boundariesDirectoryPath;
 
     @BeforeEach
     void setUp() {
@@ -268,8 +266,8 @@ class CgmesExportServiceTest {
         // Checking that extension was added to network
         final CgmesMetadataModels modelsExtension = network.getExtension(CgmesMetadataModels.class);
         assertNotNull(modelsExtension);
-        final CgmesMetadataModel svModel = modelsExtension.getModelForSubset(stateVariable)
-            .orElseThrow(() -> new IllegalStateException("No model found for subset " + stateVariable));
+        final CgmesMetadataModel svModel = modelsExtension.getModelForSubset(STATE_VARIABLES)
+            .orElseThrow(() -> new IllegalStateException("No model found for subset " + STATE_VARIABLES));
         assertEquals("sv-id-test1", svModel.getSupersedes().toArray()[0]);
         assertFalse(svModel.getDependentOn().contains("ssh-id-test1")); //initial ssh id removed from sv dependencies
         assertTrue(svModel.getDependentOn().contains("tp-id-test1")); // Initial tp id is kept
@@ -285,8 +283,8 @@ class CgmesExportServiceTest {
         final Network subnetwork = (Network) outputNetwork.getSubnetworks().toArray()[0];
         final CgmesMetadataModels modelsExtensionOutput = subnetwork.getExtension(CgmesMetadataModels.class);
         assertNotNull(modelsExtensionOutput);
-        final CgmesMetadataModel svModelOutput = modelsExtensionOutput.getModelForSubset(stateVariable)
-            .orElseThrow(() -> new IllegalStateException("No model found for subset " + stateVariable));
+        final CgmesMetadataModel svModelOutput = modelsExtensionOutput.getModelForSubset(STATE_VARIABLES)
+            .orElseThrow(() -> new IllegalStateException("No model found for subset " + STATE_VARIABLES));
         assertEquals("http://entsoe.eu/CIM/StateVariables/4/1", svModelOutput.getProfiles().stream().findFirst().get());
         assertEquals(1, svModelOutput.getVersion());
         assertEquals("http://www.coreso.eu/OperationalPlanning", svModelOutput.getModelingAuthoritySet());
@@ -441,7 +439,7 @@ class CgmesExportServiceTest {
                 .setModelingAuthoritySet("fakeAuthority")
                 .add()
                 .newModel()
-                .setSubset(stateVariable)
+                .setSubset(STATE_VARIABLES)
                 .setId("sv-id-test1")
                 .setVersion(5)
                 .addDependentOn("tp-id-test1")

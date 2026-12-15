@@ -33,8 +33,7 @@ import static com.farao_community.farao.swe.runner.app.services.FilesService.cre
 import static com.farao_community.farao.swe.runner.app.services.FilesService.deleteTemporaryBoundariesDirectoryIfExists;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -68,30 +67,29 @@ class FilesServiceTest {
 
         final SweRequest sweRequest = new SweRequest("id", "runId", ProcessType.D2CC, OffsetDateTime.now(), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("name", "url"), new SweFileResource("boundaryEqName", "boundaryEqUrl"), new SweFileResource("boundaryTpName", "boundaryTpUrl"), new SweFileResource("name", "url"), new ArrayList<>());
         final SweData sweData = filesService.importFiles(sweRequest, SweTaskParametersTestUtil.getSweTaskParameters());
-        assertNotNull(sweData);
+        assertThat(sweData).isNotNull();
     }
 
     @Test
-    void createTemporaryBoundariesDirectoryTest() {
+    void createAndDeleteTemporaryBoundariesDirectoryTest() throws IOException {
         final SweFileResource reeEq = new SweFileResource("REE_EQ.xml", Objects.requireNonNull(getClass().getResource("/network/MicroGrid_SWE/network_ES_EQ.xml")).toExternalForm());
         final SweFileResource reeTp = new SweFileResource("REE_TP.xml", Objects.requireNonNull(getClass().getResource("/network/MicroGrid_SWE/network_ES_TP.xml")).toExternalForm());
         final Path pathTempBoundaries = createTemporaryBoundariesDirectory(List.of(reeEq, reeTp));
-        assertNotNull(pathTempBoundaries);
+
+        assertThat(pathTempBoundaries)
+            .isNotNull()
+            .exists();
+
+        deleteTemporaryBoundariesDirectoryIfExists(pathTempBoundaries);
+
+        assertThat(pathTempBoundaries).doesNotExist();
     }
 
     @Test
     void createTemporaryBoundariesDirectoryErrorTest() {
         final List<SweFileResource> sweFileResource = List.of(new SweFileResource("test", "url_test"));
-        assertThrows(SweInvalidDataException.class, () -> createTemporaryBoundariesDirectory(sweFileResource));
-    }
-
-    @Test
-    void deleteTemporaryBoundariesDirectoryIfExistsTest() throws IOException {
-        final SweFileResource reeEq = new SweFileResource("REE_EQ.xml", Objects.requireNonNull(getClass().getResource("/network/MicroGrid_SWE/network_ES_EQ.xml")).toExternalForm());
-        final Path pathTempBoundaries = createTemporaryBoundariesDirectory(List.of(reeEq));
-        assertThat(pathTempBoundaries).exists();
-        deleteTemporaryBoundariesDirectoryIfExists(pathTempBoundaries);
-        assertThat(pathTempBoundaries).doesNotExist();
+        assertThatExceptionOfType(SweInvalidDataException.class)
+            .isThrownBy(() -> createTemporaryBoundariesDirectory(sweFileResource));
     }
 
     @Test

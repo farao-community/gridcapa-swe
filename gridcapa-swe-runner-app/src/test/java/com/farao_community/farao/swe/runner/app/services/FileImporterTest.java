@@ -74,7 +74,7 @@ class FileImporterTest {
         CracCreationContext cracFrEs = fileImporter.importCracFromCimCracAndNetwork(sweFileResource, dateTime, network, null, sweTaskParametersFrEs);
         Assertions.assertNotNull(cracFrEs);
         SweTaskParameters sweTaskParametersEsPt = new SweTaskParameters(List.of(new TaskParameterDto("MAX_CRA", "INT", "32", "12")));
-        CracCreationContext cracEsPt = fileImporter.importCracFromCimCracAndNetwork(sweFileResource, dateTime, network, FilesService.CRAC_CIM_CRAC_CREATION_PARAMETERS_PT_ES_IDCC_JSON, sweTaskParametersEsPt);
+        CracCreationContext cracEsPt = fileImporter.importCracFromCimCracAndNetwork(sweFileResource, dateTime, network, "/crac/CimCracCreationParameters_PT-ES_IDCC.json", sweTaskParametersEsPt);
         Assertions.assertNotNull(cracEsPt);
         Map<com.powsybl.openrao.data.crac.api.Instant, RaUsageLimits> raUsageLimitsPerInstant = cracEsPt.getCrac().getRaUsageLimitsPerInstant();
         assertEquals(1, raUsageLimitsPerInstant.size());
