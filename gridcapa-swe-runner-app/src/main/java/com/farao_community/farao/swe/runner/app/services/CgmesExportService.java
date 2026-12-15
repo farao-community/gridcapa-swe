@@ -1,5 +1,4 @@
 /*
-/*
  * Copyright (c) 2024, RTE (http://www.rte-france.com)
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -9,7 +8,6 @@ package com.farao_community.farao.swe.runner.app.services;
 
 import com.farao_community.farao.dichotomy.api.results.DichotomyResult;
 import com.farao_community.farao.dichotomy.api.results.DichotomyStepResult;
-import com.farao_community.farao.gridcapa_swe_commons.loadflow.LoadFlowUtil;
 import com.farao_community.farao.gridcapa_swe_commons.configuration.ProcessConfiguration;
 import com.farao_community.farao.gridcapa_swe_commons.dichotomy.DichotomyDirection;
 import com.farao_community.farao.gridcapa_swe_commons.exception.SweInvalidDataException;
@@ -19,6 +17,7 @@ import com.farao_community.farao.gridcapa_swe_commons.hvdc.HvdcLinkProcessor;
 import com.farao_community.farao.gridcapa_swe_commons.hvdc.parameters.HvdcCreationParameters;
 import com.farao_community.farao.gridcapa_swe_commons.hvdc.parameters.SwePreprocessorParameters;
 import com.farao_community.farao.gridcapa_swe_commons.hvdc.parameters.json.JsonSwePreprocessorImporter;
+import com.farao_community.farao.gridcapa_swe_commons.loadflow.LoadFlowUtil;
 import com.farao_community.farao.gridcapa_swe_commons.resource.ProcessType;
 import com.farao_community.farao.swe.runner.api.resource.SweFileResource;
 import com.farao_community.farao.swe.runner.app.domain.CgmesFileType;
@@ -28,6 +27,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.utils.OpenLoadFlowParametersUtil;
 import com.farao_community.farao.swe.runner.app.utils.UrlValidationService;
 import com.powsybl.cgmes.conversion.CgmesExport;
+import com.powsybl.cgmes.conversion.CgmesImport;
 import com.powsybl.cgmes.conversion.export.CgmesExportUtil;
 import com.powsybl.cgmes.conversion.naming.NamingStrategyFactory;
 import com.powsybl.cgmes.extensions.CgmesMetadataModels;
@@ -37,11 +37,10 @@ import com.powsybl.cgmes.model.CgmesNames;
 import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.iidm.network.Country;
-import com.powsybl.iidm.network.ExportersServiceLoader;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.loadflow.LoadFlowParameters;
 import org.apache.commons.io.IOUtils;
-import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -49,6 +48,7 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -73,22 +73,21 @@ public class CgmesExportService {
     private static final double DEFAULT_P_TOLERANCE = 10;
     private static final int DEFAULT_VERSION = 1;
     private static final DateTimeFormatter CGMES_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'_'[process]_[tso]_[type]_[version]'");
-    public static final String MODELING_AUTHORITY_DEFAULT_VALUE = "https://farao-community.github.io/";
+    private static final Properties TSO_FILES_EXPORT_PARAMS = new Properties();
+    private static final Properties SV_FILE_EXPORT_PARAMS = new Properties();
+
+    private static final String MODELING_AUTHORITY_DEFAULT_VALUE = "https://farao-community.github.io/";
+
     private final Logger businessLogger;
     private final FileExporter fileExporter;
-
     private final FileImporter fileImporter;
     private final UrlValidationService urlValidationService;
     private final ProcessConfiguration processConfiguration;
 
-    private static final Properties SSH_FILES_EXPORT_PARAMS = new Properties();
-
-    private static final Properties SV_FILE_EXPORT_PARAMS = new Properties();
-
     static {
-        SSH_FILES_EXPORT_PARAMS.put(CgmesExport.PROFILES, "SSH");
-        SSH_FILES_EXPORT_PARAMS.put(CgmesExport.EXPORT_BOUNDARY_POWER_FLOWS, true);
-        SSH_FILES_EXPORT_PARAMS.put(CgmesExport.NAMING_STRATEGY, NamingStrategyFactory.CGMES);
+        TSO_FILES_EXPORT_PARAMS.put(CgmesExport.EXPORT_BOUNDARY_POWER_FLOWS, true);
+        TSO_FILES_EXPORT_PARAMS.put(CgmesExport.NAMING_STRATEGY, NamingStrategyFactory.CGMES);
+        TSO_FILES_EXPORT_PARAMS.put(CgmesExport.CGM_EXPORT_WITH_TP, "IGM");
 
         SV_FILE_EXPORT_PARAMS.put(CgmesExport.PROFILES, "SV");
         SV_FILE_EXPORT_PARAMS.put(CgmesExport.EXPORT_BOUNDARY_POWER_FLOWS, true);
@@ -96,7 +95,11 @@ public class CgmesExportService {
         SV_FILE_EXPORT_PARAMS.put(CgmesExport.UPDATE_DEPENDENCIES, false);
     }
 
-    public CgmesExportService(Logger businessLogger, FileExporter fileExporter, FileImporter fileImporter, UrlValidationService urlValidationService, ProcessConfiguration processConfiguration) {
+    public CgmesExportService(final Logger businessLogger,
+                              final FileExporter fileExporter,
+                              final FileImporter fileImporter,
+                              final UrlValidationService urlValidationService,
+                              final ProcessConfiguration processConfiguration) {
         this.businessLogger = businessLogger;
         this.fileExporter = fileExporter;
         this.fileImporter = fileImporter;
@@ -107,12 +110,13 @@ public class CgmesExportService {
 
     public String buildAndExportLastSecureCgmesFiles(final DichotomyDirection direction,
                                                      final SweData sweData,
+                                                     final Path boundariesDirectory,
                                                      final DichotomyResult<SweDichotomyValidationData> dichotomyResult,
                                                      final SweTaskParameters sweTaskParameters) {
         if (dichotomyResult.hasValidStep()) {
             businessLogger.info("Start export of the Last Secure CGMES files");
             final DichotomyStepResult<SweDichotomyValidationData> highestValidStep = dichotomyResult.getHighestValidStep();
-            return buildAndExportCgmesFiles(direction, sweData, sweTaskParameters, highestValidStep, true);
+            return buildAndExportCgmesFiles(direction, sweData, boundariesDirectory, sweTaskParameters, highestValidStep, true);
         } else {
             businessLogger.error("Dichotomy does not have a valid step, Last Secure CGMES files won't be exported");
             return null;
@@ -121,6 +125,7 @@ public class CgmesExportService {
 
     public String buildAndExportFirstUnsecureCgmesFiles(final DichotomyDirection direction,
                                                         final SweData sweData,
+                                                        final Path boundariesDirectory,
                                                         final DichotomyResult<SweDichotomyValidationData> dichotomyResult,
                                                         final SweTaskParameters sweTaskParameters) {
         final DichotomyStepResult<SweDichotomyValidationData> lowestInvalidStep = dichotomyResult.getLowestInvalidStep();
@@ -131,125 +136,175 @@ public class CgmesExportService {
         }
 
         businessLogger.info("Start export of the First Unsecure CGMES files");
-        return buildAndExportCgmesFiles(direction, sweData, sweTaskParameters, lowestInvalidStep, false);
+        return buildAndExportCgmesFiles(direction, sweData, boundariesDirectory, sweTaskParameters, lowestInvalidStep, false);
     }
 
     String buildAndExportCgmesFiles(final DichotomyDirection direction,
                                     final SweData sweData,
+                                    final Path boundariesDirectory,
                                     final SweTaskParameters sweTaskParameters,
                                     final DichotomyStepResult<SweDichotomyValidationData> stepResult,
                                     final boolean isHighestValid) {
         final String networkWithPraUrl = stepResult.getValidationData().getRaoResponse().getNetworkWithPraFileUrl();
+
+        LOGGER.info("BOUNDARY_LOCATION: {}", boundariesDirectory);
 
         try (final InputStream networkIs = urlValidationService.openUrlStream(networkWithPraUrl)) {
             final Network networkWithPra = Network.read("networkWithPra.xiidm", networkIs);
             applyHvdcSetPointToAcEquivalentModel(networkWithPra, sweData.getHvdcInformationList());
             final LoadFlowParameters loadFlowParameters = OpenLoadFlowParametersUtil.getLoadFlowParameters(sweTaskParameters);
             LoadFlowUtil.runLoadFlowWithMdc(networkWithPra, networkWithPra.getVariantManager().getWorkingVariantId(), loadFlowParameters);
-            final Map<String, ByteArrayOutputStream> mapCgmesFiles = generateCgmesFile(networkWithPra, sweData);
+            final Map<String, ByteArrayOutputStream> mapCgmesFiles = generateCgmesFiles(networkWithPra, sweData, boundariesDirectory);
             return fileExporter.exportCgmesZipFile(sweData, mapCgmesFiles, direction, buildFileType(direction, isHighestValid), isHighestValid);
         } catch (final IOException e) {
             throw new SweInvalidDataException(String.format("Can not export cgmes file associated with direction %s", direction.getDashName()), e);
         }
     }
 
-    private void applyHvdcSetPointToAcEquivalentModel(Network networkWithPra, List<HvdcInformation> hvdcInformationList) {
+    private void applyHvdcSetPointToAcEquivalentModel(final Network networkWithPra,
+                                                      final List<HvdcInformation> hvdcInformationList) {
         try {
-            SwePreprocessorParameters params = JsonSwePreprocessorImporter.read(getClass().getResourceAsStream("/hvdc/SwePreprocessorParameters.json"));
-            Set<HvdcCreationParameters> hvdcCreationParameters = params.getHvdcCreationParametersSet();
+            final SwePreprocessorParameters params = JsonSwePreprocessorImporter.read(getClass().getResourceAsStream("/hvdc/SwePreprocessorParameters.json"));
+            final Set<HvdcCreationParameters> hvdcCreationParameters = params.getHvdcCreationParametersSet();
             HvdcLinkProcessor.replaceHvdcByEquivalentModel(networkWithPra, hvdcCreationParameters, hvdcInformationList);
         } catch (SweInvalidDataNoDetailsException e) {
             businessLogger.warn(e.getMessage());
         }
-
     }
 
-    Map<String, ByteArrayOutputStream> generateCgmesFile(Network mergedNetwork, SweData sweData) throws IOException {
-        Map<String, ByteArrayOutputStream> mapCgmesFiles = new HashMap<>();
-        List<String> inputSshIds = new ArrayList<>();
-        List<String> outputSshIds = new ArrayList<>();
-        mapCgmesFiles.putAll(createAllSshFiles(mergedNetwork, sweData, inputSshIds, outputSshIds));
-        mapCgmesFiles.putAll(createCommonFile(mergedNetwork, sweData, inputSshIds, outputSshIds));
-        mapCgmesFiles.putAll(retrieveEqAndTpFiles(sweData));
+    Map<String, ByteArrayOutputStream> generateCgmesFiles(final Network mergedNetwork,
+                                                          final SweData sweData,
+                                                          final Path boundariesDirectory) throws IOException {
+        final List<String> inputSshIds = new ArrayList<>();
+        final List<String> outputSshIds = new ArrayList<>();
+        // Creation of SSH files for each TSO
+        // As topology may differ for each TSO, TP files will be created only if the TSO has a Node Breaker topology
+        final Map<String, ByteArrayOutputStream> mapCgmesFiles = new HashMap<>(createSshAndTpFilesForAllTso(mergedNetwork, sweData, inputSshIds, outputSshIds, boundariesDirectory));
+        // Creation of the common SV file
+        mapCgmesFiles.putAll(createCommonFile(mergedNetwork, sweData, inputSshIds, outputSshIds, boundariesDirectory));
+        // Retrieving EQ files for each TSO
+        retrieveEqFiles(sweData, mapCgmesFiles);
+        // Retrieving TP files if not created
+        final List<String> createdTpFiles = mapCgmesFiles.keySet().stream().filter(key -> key.contains("TP")).toList();
+        for (final Map.Entry<Country, String> entry : TSO_BY_COUNTRY.entrySet()) {
+            final String tso = entry.getValue();
+            final boolean tsoInCreatedTp = createdTpFiles.stream().anyMatch(file -> file.contains(tso));
+            if (!tsoInCreatedTp) {
+                LOGGER.info("Retrieving TP file for {}", tso);
+                retrieveTpFile(sweData, mapCgmesFiles, tso);
+            }
+        }
         return mapCgmesFiles;
     }
 
-    Map<String, ByteArrayOutputStream> createAllSshFiles(Network mergedNetwork, SweData sweData, List<String> inputSshIds, List<String> outputSshIds) throws IOException {
-        LOGGER.info("Building SSH files");
-        Map<String, ByteArrayOutputStream> mapSshFiles = new HashMap<>();
-        Map<Country, Network> subnetworksByCountry = new EnumMap<>(Country.class);
+    Map<String, ByteArrayOutputStream> createSshAndTpFilesForAllTso(final Network mergedNetwork,
+                                                                    final SweData sweData,
+                                                                    final List<String> inputSshIds,
+                                                                    final List<String> outputSshIds,
+                                                                    final Path boundariesDirectory) throws IOException {
+        final Map<String, ByteArrayOutputStream> mapFiles = new HashMap<>();
+        final Map<Country, Network> subnetworksByCountry = new EnumMap<>(Country.class);
         mergedNetwork.getSubnetworks().forEach(network -> {
             if (network.getCountries().size() != 1) {
                 LOGGER.error("Subnetwork with id {} contains countries : {}, it will not be exported to SSH file", network.getNameOrId(), network.getCountries());
             } else {
-                Country country = network.getCountries().stream().toList().get(0);
-                subnetworksByCountry.put(country, network);
+                final Country networkCountry = network.getCountries().stream().toList().getFirst();
+                subnetworksByCountry.put(networkCountry, network);
             }
         });
 
-        for (Map.Entry<Country, String> entry : TSO_BY_COUNTRY.entrySet()) {
-            Country country = entry.getKey();
-            String tso = entry.getValue();
-            if (subnetworksByCountry.containsKey(country)) {
-                LOGGER.info("Building cgmes files for country {}", country);
-                mapSshFiles.putAll(createOneSsh(subnetworksByCountry.get(country), sweData, tso, inputSshIds, outputSshIds));
+        for (final Map.Entry<Country, String> entry : TSO_BY_COUNTRY.entrySet()) {
+            final Country tsoCountry = entry.getKey();
+            final String tso = entry.getValue();
+            if (subnetworksByCountry.containsKey(tsoCountry)) {
+                LOGGER.info("Building cgmes files for country {}", tsoCountry);
+                mapFiles.putAll(createSshAndTpFilesForOneTso(subnetworksByCountry.get(tsoCountry), sweData, tso, inputSshIds, outputSshIds, boundariesDirectory));
             }
         }
-        return mapSshFiles;
-    }
-
-    private Map<String, ByteArrayOutputStream> retrieveEqAndTpFiles(SweData sweData) throws IOException {
-        LOGGER.info("Retrieving EQ & TP files");
-        Map<String, ByteArrayOutputStream> mapFiles = new HashMap<>();
-        mapFiles.putAll(createOneFile(sweData, CgmesFileType.RTE_TP));
-        mapFiles.putAll(createOneFile(sweData, CgmesFileType.REE_TP));
-        mapFiles.putAll(createOneFile(sweData, CgmesFileType.REN_TP));
-        mapFiles.putAll(createOneFile(sweData, CgmesFileType.RTE_EQ));
-        mapFiles.putAll(createOneFile(sweData, CgmesFileType.REE_EQ));
-        mapFiles.putAll(createOneFile(sweData, CgmesFileType.REN_EQ));
         return mapFiles;
     }
 
-    private Map<String, ByteArrayOutputStream> createOneSsh(Network network, SweData sweData, String tso, List<String> inputSshIds, List<String> outputSshIds) throws IOException {
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            updateControlAreasExtension(network);
-            int sshVersion = updateSshMetadataModel(network, inputSshIds, outputSshIds);
-            MemDataSource memDataSource = new MemDataSource();
-            updateModelAuthorityParameter(tso);
+    private Map<String, ByteArrayOutputStream> createSshAndTpFilesForOneTso(final Network network,
+                                                                            final SweData sweData,
+                                                                            final String tso,
+                                                                            final List<String> inputSshIds,
+                                                                            final List<String> outputSshIds,
+                                                                            final Path boundariesDirectory) throws IOException {
+        updateControlAreasExtension(network);
+        final Map<String, ByteArrayOutputStream> mapFiles = new HashMap<>();
+        final MemDataSource memDataSource = new MemDataSource();
+        // List of CGMES files to create : SSH files and potential TP files in case of Node Breaker Topology
+        final List<String> cgmesProfile = defineCgmesProfilesFromTopology(network);
+        final Properties tsoFilesExportParams = new Properties();
+        tsoFilesExportParams.putAll(TSO_FILES_EXPORT_PARAMS);
+        tsoFilesExportParams.put(CgmesExport.PROFILES, cgmesProfile);
+        tsoFilesExportParams.put(CgmesImport.BOUNDARY_LOCATION, boundariesDirectory.toString());
+        updateModelAuthorityParameter(tso, tsoFilesExportParams);
+        network.write("CGMES", tsoFilesExportParams, memDataSource);
+        updateSshMetadataModel(network, inputSshIds, outputSshIds);
+        for (final String profile : cgmesProfile) {
+            LOGGER.info("Creating CGMES file {}", profile);
+            putAndRenameFile(network.getNameOrId(), sweData, tso, memDataSource, mapFiles, profile);
+        }
+        return mapFiles;
+    }
 
-            network.write(new ExportersServiceLoader(), "CGMES", SSH_FILES_EXPORT_PARAMS, memDataSource);
+    /*
+     * CGMES file profiles depend on the network topology. We consider topology to be the same for all switches.
+     * Node-Breaker topology - SSH and TP files created / Bus-Breaker topology - SSH files created, TP files retrieved.
+     * */
+    private static List<String> defineCgmesProfilesFromTopology(final Network network) {
+        final TopologyKind networkTopology = network.getSwitchStream().map(s -> s.getVoltageLevel().getTopologyKind()).findFirst().orElse(TopologyKind.BUS_BREAKER);
+        final boolean isNodeBreakerTopology = networkTopology == TopologyKind.NODE_BREAKER;
+        LOGGER.info("Network Topology Kind - {}", networkTopology);
+        return isNodeBreakerTopology ? List.of("SSH", "TP") : List.of("SSH");
+    }
 
-            String filenameFromCgmesExport = network.getNameOrId() + "_SSH.xml";
-            baos.write(memDataSource.getData(filenameFromCgmesExport));
+    private void retrieveEqFiles(final SweData sweData,
+                                 final Map<String, ByteArrayOutputStream> mapCgmesFiles) throws IOException {
+        LOGGER.info("Retrieving EQ files");
+        mapCgmesFiles.putAll(copyFile(sweData, CgmesFileType.RTE_EQ));
+        mapCgmesFiles.putAll(copyFile(sweData, CgmesFileType.REE_EQ));
+        mapCgmesFiles.putAll(copyFile(sweData, CgmesFileType.REN_EQ));
+    }
 
-            String newFileName = buildCgmesFilename(sweData, tso, "SSH", getFormattedVersionString(sshVersion));
-            return Map.of(newFileName, baos);
+    /* TP files are only retrieved if the topology kind is not Node Breaker for a given TSO */
+    private void retrieveTpFile(final SweData sweData,
+                                final Map<String, ByteArrayOutputStream> mapCgmesFiles,
+                                final String tso) throws IOException {
+        if (tso.equals(TSO_BY_COUNTRY.get(Country.FR))) {
+            mapCgmesFiles.putAll(copyFile(sweData, CgmesFileType.RTE_TP));
+        } else if (tso.equals(TSO_BY_COUNTRY.get(Country.ES))) {
+            mapCgmesFiles.putAll(copyFile(sweData, CgmesFileType.REE_TP));
+        } else if (tso.equals(TSO_BY_COUNTRY.get(Country.PT))) {
+            mapCgmesFiles.putAll(copyFile(sweData, CgmesFileType.REN_TP));
+        } else {
+            LOGGER.info("TSO {} not part of the expected values for France, Spain and Portugal", tso);
         }
     }
 
-    private int updateSshMetadataModel(Network network, List<String> inputSshIds, List<String> outputSshIds) {
-        // the version of ssh should be incremented from the initial version
-        // The version in the output filename should be the same as in the "fullModel"
-        CgmesMetadataModels modelsExtension = network.getExtension(CgmesMetadataModels.class);
-        String newSshId = "urn:uuid:" + CgmesExportUtil.getUniqueRandomId();
+    private void updateModelAuthorityParameter(final String tso, final Properties tsoFilesExportParams) {
+        if (tso != null && TSO_BY_COUNTRY.containsValue(tso)) {
+            tsoFilesExportParams.put(
+                    CgmesExport.MODELING_AUTHORITY_SET,
+                    processConfiguration.getModelingAuthorityMap().getOrDefault(tso, MODELING_AUTHORITY_DEFAULT_VALUE));
+        }
+    }
+
+    private void updateSshMetadataModel(final Network network,
+                                        final List<String> inputSshIds,
+                                        final List<String> outputSshIds) {
+        final CgmesMetadataModels modelsExtension = network.getExtension(CgmesMetadataModels.class);
+        final String newSshId = "urn:uuid:" + CgmesExportUtil.getUniqueRandomId();
         if (modelsExtension != null && modelsExtension.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS).isPresent()) {
-            Optional<CgmesMetadataModel> modelForSsh = modelsExtension.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS);
+            final Optional<CgmesMetadataModel> modelForSsh = modelsExtension.getModelForSubset(CgmesSubset.STEADY_STATE_HYPOTHESIS);
             if (modelForSsh.isPresent()) {
-                int initialVersion = modelForSsh.get().getVersion();
-                Set<String> dependentOn = modelForSsh.get().getDependentOn();
-                String initialId = modelForSsh.get().getId();
+                final Set<String> dependentOn = modelForSsh.get().getDependentOn();
+                final String initialId = modelForSsh.get().getId();
                 inputSshIds.add(initialId);
-
-                outputSshIds.add(newSshId);
-                int version = initialVersion + 1;
-                modelForSsh.get().clearDependencies().clearSupersedes().setVersion(version).setId(newSshId)
+                modelForSsh.get().clearDependencies().clearSupersedes().setVersion(DEFAULT_VERSION).setId(newSshId)
                         .addDependentOn(dependentOn).addSupersedes(initialId);
-
-                return version;
-            } else {
-                return 1;
             }
-
         } else {
             network.newExtension(CgmesMetadataModelsAdder.class)
                     .newModel()
@@ -261,38 +316,39 @@ public class CgmesExportService {
                     .setModelingAuthoritySet(MODELING_AUTHORITY_DEFAULT_VALUE)
                     .add()
                     .add();
-            outputSshIds.add(newSshId);
-            return DEFAULT_VERSION;
+        }
+        outputSshIds.add(newSshId);
+    }
+
+    private void putAndRenameFile(final String baseName,
+                                  final SweData sweData,
+                                  final String tso,
+                                  final MemDataSource memDataSource,
+                                  final Map<String, ByteArrayOutputStream> mapFiles,
+                                  final String type) throws IOException {
+        try (final ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            final String defaultFilenameFromCgmesExport = baseName + "_" + type + ".xml";
+            baos.write(memDataSource.getData(defaultFilenameFromCgmesExport));
+            final String newFileName = buildCgmesFilename(sweData, tso, type, getFormattedVersionString());
+            mapFiles.put(newFileName, baos);
         }
     }
 
-    private static String getFormattedVersionString(int version) {
-        return String.format("%03d", version);
+    private static String getFormattedVersionString() {
+        return String.format("%03d", DEFAULT_VERSION);
     }
 
-    private void updateModelAuthorityParameter(String tso) {
-        if (tso.equals(TSO_BY_COUNTRY.get(Country.FR))) {
-            SSH_FILES_EXPORT_PARAMS.put(CgmesExport.MODELING_AUTHORITY_SET,
-                    processConfiguration.getModelingAuthorityMap().getOrDefault(TSO_BY_COUNTRY.get(Country.FR), MODELING_AUTHORITY_DEFAULT_VALUE));
-        } else if (tso.equals(TSO_BY_COUNTRY.get(Country.ES))) {
-            SSH_FILES_EXPORT_PARAMS.put(CgmesExport.MODELING_AUTHORITY_SET,
-                    processConfiguration.getModelingAuthorityMap().getOrDefault(TSO_BY_COUNTRY.get(Country.ES), MODELING_AUTHORITY_DEFAULT_VALUE));
-        } else if (tso.equals(TSO_BY_COUNTRY.get(Country.PT))) {
-            SSH_FILES_EXPORT_PARAMS.put(CgmesExport.MODELING_AUTHORITY_SET,
-                    processConfiguration.getModelingAuthorityMap().getOrDefault(TSO_BY_COUNTRY.get(Country.PT), MODELING_AUTHORITY_DEFAULT_VALUE));
-        }
-    }
-
-    private Map<String, ByteArrayOutputStream> createOneFile(SweData sweData, CgmesFileType cgmesFileType) throws IOException {
-        try (InputStream inputStream = getInputStreamFromData(sweData, cgmesFileType);
-             ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+    private Map<String, ByteArrayOutputStream> copyFile(final SweData sweData,
+                                                        final CgmesFileType cgmesFileType) throws IOException {
+        try (final InputStream inputStream = getInputStreamFromData(sweData, cgmesFileType);
+             final ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
             IOUtils.copy(inputStream, outputStream);
-            return Map.of(buildCgmesFilename(sweData, cgmesFileType.getTso(), cgmesFileType.getFileType(), getFormattedVersionString(DEFAULT_VERSION)), outputStream);
+            return Map.of(buildCgmesFilename(sweData, cgmesFileType.getTso(), cgmesFileType.getFileType(), getFormattedVersionString()), outputStream);
         }
     }
 
-    private InputStream getInputStreamFromData(SweData sweData, CgmesFileType cgmesFileType) {
-        SweFileResource sweFileResource = sweData.getMapCgmesInputFiles().get(cgmesFileType);
+    private InputStream getInputStreamFromData(final SweData sweData, final CgmesFileType cgmesFileType) {
+        final SweFileResource sweFileResource = sweData.getMapCgmesInputFiles().get(cgmesFileType);
         if (sweFileResource != null) {
             return fileImporter.importCgmesFiles(sweFileResource.getUrl());
         } else {
@@ -310,30 +366,44 @@ public class CgmesExportService {
                 });
     }
 
-    private double computeNetInterchange(Network network) {
-        return network.getBoundaryLineStream().filter(bl -> !Double.isNaN(bl.getBoundary().getP())).mapToDouble(bl -> bl.getBoundary().getP()).sum();
+    private double computeNetInterchange(final Network network) {
+        return network.getBoundaryLineStream()
+            .filter(bl -> !Double.isNaN(bl.getBoundary().getP()))
+            .mapToDouble(bl -> bl.getBoundary().getP())
+            .sum();
     }
 
-    private Map<String, ByteArrayOutputStream> createCommonFile(Network network, SweData sweData, List<String> inputSshIds, List<String> outputSshIds) throws IOException {
+    private Map<String, ByteArrayOutputStream> createCommonFile(final Network network,
+                                                                final SweData sweData,
+                                                                final List<String> inputSshIds,
+                                                                final List<String> outputSshIds,
+                                                                final Path boundariesDirectory) throws IOException {
         LOGGER.info("Building SV file");
-        try (ByteArrayOutputStream os = new ByteArrayOutputStream()) {
-            MemDataSource memDataSource = new MemDataSource();
+        try (final ByteArrayOutputStream os = new ByteArrayOutputStream()) {
+            final MemDataSource memDataSource = new MemDataSource();
             addSvMetadataExtension(network, inputSshIds, outputSshIds);
-            network.write("CGMES", SV_FILE_EXPORT_PARAMS, memDataSource);
-            String filenameFromCgmesExport = network.getNameOrId() + "_SV.xml";
+            final String boundaryFileLocation = CgmesImport.BOUNDARY_LOCATION;
+            final Properties svFileExportParams = new Properties();
+            svFileExportParams.putAll(SV_FILE_EXPORT_PARAMS);
+            svFileExportParams.put(boundaryFileLocation, boundariesDirectory.toString());
+            network.write("CGMES", svFileExportParams, memDataSource);
+            final String filenameFromCgmesExport = network.getNameOrId() + "_SV.xml";
             os.write(memDataSource.getData(filenameFromCgmesExport));
-            String outputFilename = buildCgmesFilename(sweData, "CGMSWE", "SV", getFormattedVersionString(DEFAULT_VERSION));
+            final String outputFilename = buildCgmesFilename(sweData, "CGMSWE", "SV", getFormattedVersionString());
             return Map.of(outputFilename, os);
         }
     }
 
-    private void addSvMetadataExtension(Network network, List<String> inputSshIds, List<String> outputSshIds) {
+    private void addSvMetadataExtension(final Network network,
+                                        final List<String> inputSshIds,
+                                        final List<String> outputSshIds) {
         // For the SV file, the dependentOn should contain TP and SSH ids
         // The ids of TP are present in the subnetwork SV dependentOn
-        StringBuilder initialSvId = new StringBuilder();
-        List<String> svDependantOn = fillSvDependencies(network, initialSvId, inputSshIds, outputSshIds);
-        String svModelingAuthority = processConfiguration.getModelingAuthorityMap().getOrDefault("SV", MODELING_AUTHORITY_DEFAULT_VALUE);
-        String newSvId = "urn:uuid:" + CgmesExportUtil.getUniqueRandomId();
+        final StringBuilder initialSvId = new StringBuilder();
+        final List<String> svDependantOn = fillSvDependencies(network, initialSvId, inputSshIds, outputSshIds);
+
+        final String svModelingAuthority = processConfiguration.getModelingAuthorityMap().getOrDefault("SV", MODELING_AUTHORITY_DEFAULT_VALUE);
+        final String newSvId = "urn:uuid:" + CgmesExportUtil.getUniqueRandomId();
         network.newExtension(CgmesMetadataModelsAdder.class)
                 .newModel()
                 .setId(newSvId)
@@ -345,20 +415,23 @@ public class CgmesExportService {
                 .addSupersedes(initialSvId.toString())
                 .add()
                 .add();
-        CgmesMetadataModels cgmModelsExtension = network.getExtension(CgmesMetadataModels.class);
+        final CgmesMetadataModels cgmModelsExtension = network.getExtension(CgmesMetadataModels.class);
         cgmModelsExtension.getModelForSubset(CgmesSubset.STATE_VARIABLES).ifPresent(
                 svModel -> svModel.addDependentOn(svDependantOn));
     }
 
-    private List<String> fillSvDependencies(Network network, StringBuilder svId, List<String> inputSshIds, List<String> outputSshIds) {
-        List<String> svDependencies = new ArrayList<>();
-        Network subnetwork = (Network) network.getSubnetworks().toArray()[0];
-        CgmesMetadataModels modelsExtension = subnetwork.getExtension(CgmesMetadataModels.class);
+    private List<String> fillSvDependencies(final Network network,
+                                            final StringBuilder svId,
+                                            final List<String> inputSshIds,
+                                            final List<String> outputSshIds) {
+        final List<String> svDependencies = new ArrayList<>();
+        final Network subnetwork = (Network) network.getSubnetworks().toArray()[0];
+        final CgmesMetadataModels modelsExtension = subnetwork.getExtension(CgmesMetadataModels.class);
         if (modelsExtension != null) {
             modelsExtension.getModelForSubset(CgmesSubset.STATE_VARIABLES).ifPresent(
                     svModel -> {
                         svId.append(svModel.getId());
-                        List<String> initialSvDependantOn = copyListDependencies(svModel);
+                        final List<String> initialSvDependantOn = copyListDependencies(svModel);
                         initialSvDependantOn.removeAll(inputSshIds);
                         svDependencies.addAll(initialSvDependantOn);
                     });
@@ -367,18 +440,11 @@ public class CgmesExportService {
         return svDependencies;
     }
 
-    @NotNull
-    private static List<String> copyListDependencies(CgmesMetadataModel svModel) {
-        if (svModel != null) {
-            return new ArrayList<>(svModel.getDependentOn());
-        }
-        return new ArrayList<>();
+    private static List<String> copyListDependencies(final CgmesMetadataModel svModel) {
+        return svModel != null ? new ArrayList<>(svModel.getDependentOn()) : new ArrayList<>();
     }
 
-    String buildCgmesFilename(final SweData sweData,
-                              final String tso,
-                              final String type,
-                              final String version) {
+    String buildCgmesFilename(final SweData sweData, final String tso, final String type, final String version) {
         return CGMES_FORMATTER.format(sweData.getTimestamp())
                 .replace("[process]", ProcessType.IDCC_IDCF == sweData.getProcessType() ?
                         computeTimeDifference(sweData.getTimestamp()) : sweData.getProcessType().getCode())
