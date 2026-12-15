@@ -106,13 +106,13 @@ public class CgmesExportService {
 
     public String buildAndExportLastSecureCgmesFiles(final DichotomyDirection direction,
                                                      final SweData sweData,
-                                                     final Path temporaryBoundariesDirectory,
+                                                     final Path boundariesDirectory,
                                                      final DichotomyResult<SweDichotomyValidationData> dichotomyResult,
                                                      final SweTaskParameters sweTaskParameters) {
         if (dichotomyResult.hasValidStep()) {
             businessLogger.info("Start export of the Last Secure CGMES files");
             final DichotomyStepResult<SweDichotomyValidationData> highestValidStep = dichotomyResult.getHighestValidStep();
-            return buildAndExportCgmesFiles(direction, sweData, temporaryBoundariesDirectory, sweTaskParameters, highestValidStep, true);
+            return buildAndExportCgmesFiles(direction, sweData, boundariesDirectory, sweTaskParameters, highestValidStep, true);
         } else {
             businessLogger.error("Dichotomy does not have a valid step, Last Secure CGMES files won't be exported");
             return null;
@@ -121,7 +121,7 @@ public class CgmesExportService {
 
     public String buildAndExportFirstUnsecureCgmesFiles(final DichotomyDirection direction,
                                                         final SweData sweData,
-                                                        final Path temporaryBoundariesDirectory,
+                                                        final Path boundariesDirectory,
                                                         final DichotomyResult<SweDichotomyValidationData> dichotomyResult,
                                                         final SweTaskParameters sweTaskParameters) {
         final DichotomyStepResult<SweDichotomyValidationData> lowestInvalidStep = dichotomyResult.getLowestInvalidStep();
@@ -132,25 +132,25 @@ public class CgmesExportService {
         }
 
         businessLogger.info("Start export of the First Unsecure CGMES files");
-        return buildAndExportCgmesFiles(direction, sweData, temporaryBoundariesDirectory, sweTaskParameters, lowestInvalidStep, false);
+        return buildAndExportCgmesFiles(direction, sweData, boundariesDirectory, sweTaskParameters, lowestInvalidStep, false);
     }
 
     String buildAndExportCgmesFiles(final DichotomyDirection direction,
                                     final SweData sweData,
-                                    final Path temporaryBoundariesDirectory,
+                                    final Path boundariesDirectory,
                                     final SweTaskParameters sweTaskParameters,
                                     final DichotomyStepResult<SweDichotomyValidationData> stepResult,
                                     final boolean isHighestValid) {
         final String networkWithPraUrl = stepResult.getValidationData().getRaoResponse().getNetworkWithPraFileUrl();
 
-        LOGGER.info("BOUNDARY_LOCATION: {}", temporaryBoundariesDirectory);
+        LOGGER.info("BOUNDARY_LOCATION: {}", boundariesDirectory);
 
         try (final InputStream networkIs = urlValidationService.openUrlStream(networkWithPraUrl)) {
             final Network networkWithPra = Network.read("networkWithPra.xiidm", networkIs);
             applyHvdcSetPointToAcEquivalentModel(networkWithPra, sweData.getHvdcInformationList());
             final LoadFlowParameters loadFlowParameters = OpenLoadFlowParametersUtil.getLoadFlowParameters(sweTaskParameters);
             LoadFlowUtil.runLoadFlowWithMdc(networkWithPra, networkWithPra.getVariantManager().getWorkingVariantId(), loadFlowParameters);
-            final Map<String, ByteArrayOutputStream> mapCgmesFiles = generateCgmesFiles(networkWithPra, sweData, temporaryBoundariesDirectory);
+            final Map<String, ByteArrayOutputStream> mapCgmesFiles = generateCgmesFiles(networkWithPra, sweData, boundariesDirectory);
             return fileExporter.exportCgmesZipFile(sweData, mapCgmesFiles, direction, buildFileType(direction, isHighestValid), isHighestValid);
         } catch (final IOException e) {
             throw new SweInvalidDataException(String.format("Can not export cgmes file associated with direction %s", direction.getDashName()), e);
@@ -170,14 +170,14 @@ public class CgmesExportService {
 
     Map<String, ByteArrayOutputStream> generateCgmesFiles(final Network mergedNetwork,
                                                           final SweData sweData,
-                                                          final Path temporaryBoundariesDirectory) throws IOException {
+                                                          final Path boundariesDirectory) throws IOException {
         List<String> inputSshIds = new ArrayList<>();
         List<String> outputSshIds = new ArrayList<>();
         // Creation of SSH files for each TSO
         // As topology may differ for each TSO, TP files will be created only if the TSO has a Node Breaker topology
-        Map<String, ByteArrayOutputStream> mapCgmesFiles = new HashMap<>(createSshAndTpFilesForAllTso(mergedNetwork, sweData, inputSshIds, outputSshIds, temporaryBoundariesDirectory));
+        Map<String, ByteArrayOutputStream> mapCgmesFiles = new HashMap<>(createSshAndTpFilesForAllTso(mergedNetwork, sweData, inputSshIds, outputSshIds, boundariesDirectory));
         // Creation of the common SV file
-        mapCgmesFiles.putAll(createCommonFile(mergedNetwork, sweData, inputSshIds, outputSshIds, temporaryBoundariesDirectory));
+        mapCgmesFiles.putAll(createCommonFile(mergedNetwork, sweData, inputSshIds, outputSshIds, boundariesDirectory));
         // Retrieving EQ files for each TSO
         retrieveEqFiles(sweData, mapCgmesFiles);
         // Retrieving TP files if not created
@@ -197,7 +197,7 @@ public class CgmesExportService {
                                                                     final SweData sweData,
                                                                     final List<String> inputSshIds,
                                                                     final List<String> outputSshIds,
-                                                                    final Path temporaryBoundariesDirectory) throws IOException {
+                                                                    final Path boundariesDirectory) throws IOException {
         Map<String, ByteArrayOutputStream> mapFiles = new HashMap<>();
         Map<Country, Network> subnetworksByCountry = new EnumMap<>(Country.class);
         mergedNetwork.getSubnetworks().forEach(network -> {
@@ -214,7 +214,7 @@ public class CgmesExportService {
             final String tso = entry.getValue();
             if (subnetworksByCountry.containsKey(tsoCountry)) {
                 LOGGER.info("Building cgmes files for country {}", tsoCountry);
-                mapFiles.putAll(createSshAndTpFilesForOneTso(subnetworksByCountry.get(tsoCountry), sweData, tso, inputSshIds, outputSshIds, temporaryBoundariesDirectory));
+                mapFiles.putAll(createSshAndTpFilesForOneTso(subnetworksByCountry.get(tsoCountry), sweData, tso, inputSshIds, outputSshIds, boundariesDirectory));
             }
         }
         return mapFiles;
@@ -225,7 +225,7 @@ public class CgmesExportService {
                                                                             final String tso,
                                                                             final List<String> inputSshIds,
                                                                             final List<String> outputSshIds,
-                                                                            final Path temporaryBoundariesDirectory) throws IOException {
+                                                                            final Path boundariesDirectory) throws IOException {
         updateControlAreasExtension(network);
         Map<String, ByteArrayOutputStream> mapFiles = new HashMap<>();
         MemDataSource memDataSource = new MemDataSource();
@@ -237,7 +237,7 @@ public class CgmesExportService {
         tsoFilesExportParams.put(CgmesExport.NAMING_STRATEGY, NamingStrategyFactory.CGMES);
         tsoFilesExportParams.put(CgmesExport.CGM_EXPORT_WITH_TP, "IGM");
         final String boundaryFileLocation = CgmesImport.BOUNDARY_LOCATION;
-        tsoFilesExportParams.put(boundaryFileLocation, temporaryBoundariesDirectory.toString());
+        tsoFilesExportParams.put(boundaryFileLocation, boundariesDirectory.toString());
         updateModelAuthorityParameter(tso, tsoFilesExportParams);
         network.write("CGMES", tsoFilesExportParams, memDataSource);
         updateSshMetadataModel(network, inputSshIds, outputSshIds);
@@ -370,7 +370,7 @@ public class CgmesExportService {
                                                                 final SweData sweData,
                                                                 final List<String> inputSshIds,
                                                                 final List<String> outputSshIds,
-                                                                final Path temporaryBoundariesDirectory) throws IOException {
+                                                                final Path boundariesDirectory) throws IOException {
         LOGGER.info("Building SV file");
         try (ByteArrayOutputStream os = new ByteArrayOutputStream()) {
             MemDataSource memDataSource = new MemDataSource();
@@ -378,7 +378,7 @@ public class CgmesExportService {
             final String boundaryFileLocation = CgmesImport.BOUNDARY_LOCATION;
             Properties svFileExportParams = new Properties();
             svFileExportParams.putAll(SV_FILE_EXPORT_PARAMS);
-            svFileExportParams.put(boundaryFileLocation, temporaryBoundariesDirectory.toString());
+            svFileExportParams.put(boundaryFileLocation, boundariesDirectory.toString());
             network.write("CGMES", svFileExportParams, memDataSource);
             final String filenameFromCgmesExport = network.getNameOrId() + "_SV.xml";
             os.write(memDataSource.getData(filenameFromCgmesExport));

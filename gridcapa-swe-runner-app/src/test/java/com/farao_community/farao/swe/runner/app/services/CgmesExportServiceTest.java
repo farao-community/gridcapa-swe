@@ -32,7 +32,6 @@ import com.powsybl.computation.local.LocalComputationManager;
 import com.powsybl.iidm.network.ImportConfig;
 import com.powsybl.iidm.network.Network;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -83,8 +82,8 @@ import static org.mockito.Mockito.when;
 @SpringBootTest
 class CgmesExportServiceTest {
 
-    private static Path temporaryBoundariesPath;
     private final CgmesSubset stateVariable = CgmesSubset.STATE_VARIABLES;
+    private Path boundariesDirectoryPath;
 
     @Autowired
     private CgmesExportService cgmesExportService;
@@ -93,17 +92,11 @@ class CgmesExportServiceTest {
     private UrlValidationService urlValidationService;
 
     @Mock
-    SweData mockedSweData;
-
-    @Mock
-    Path mockedTemporaryBoundariesPath;
-
-    @Mock
-    List<SweFileResource> mockedBoundariesFiles;
+    private SweData mockedSweData;
 
     @BeforeEach
     void setUp() {
-        temporaryBoundariesPath = FilesService.createTemporaryBoundariesDirectory(mockedSweData.getBoundariesFiles());
+        boundariesDirectoryPath = FilesService.createTemporaryBoundariesDirectory(mockedSweData.getBoundariesFiles());
     }
 
     @Test
@@ -124,8 +117,8 @@ class CgmesExportServiceTest {
 
     @Test
     void buildCgmesFilenameTestIDCF() {
-        OffsetDateTime mockTimestamp = OffsetDateTime.now().plusHours(5).plusSeconds(1);
-        when(mockedSweData.getTimestamp()).thenReturn(mockTimestamp);
+        OffsetDateTime timestamp = OffsetDateTime.now().plusHours(5).plusSeconds(1);
+        when(mockedSweData.getTimestamp()).thenReturn(timestamp);
         when(mockedSweData.getProcessType()).thenReturn(ProcessType.IDCC_IDCF);
         final String tso = "fakeTso";
         final String type = "fakeType";
@@ -133,23 +126,23 @@ class CgmesExportServiceTest {
 
         // Expected time when difference is between 0 and 23 : +5 hours
         String expectedTime = "_05_";
-        String expectedFilename = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'").format(mockTimestamp) + expectedTime + "fakeTso_fakeType_fakeExample";
+        String expectedFilename = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'").format(timestamp) + expectedTime + "fakeTso_fakeType_fakeExample";
         String actualFilename = cgmesExportService.buildCgmesFilename(mockedSweData, tso, type, version);
         assertEquals(expectedFilename, actualFilename);
 
         // Test that the min value is 0 when value is <0
-        mockTimestamp = OffsetDateTime.now().minusHours(30);
-        when(mockedSweData.getTimestamp()).thenReturn(mockTimestamp);
+        timestamp = OffsetDateTime.now().minusHours(30);
+        when(mockedSweData.getTimestamp()).thenReturn(timestamp);
         expectedTime = "_00_";
-        expectedFilename = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'").format(mockTimestamp) + expectedTime + "fakeTso_fakeType_fakeExample";
+        expectedFilename = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'").format(timestamp) + expectedTime + "fakeTso_fakeType_fakeExample";
         actualFilename = cgmesExportService.buildCgmesFilename(mockedSweData, tso, type, version);
         assertEquals(expectedFilename, actualFilename);
 
         // Test that the max value is 23 when value is >23
-        mockTimestamp = OffsetDateTime.now().plusHours(30);
-        when(mockedSweData.getTimestamp()).thenReturn(mockTimestamp);
+        timestamp = OffsetDateTime.now().plusHours(30);
+        when(mockedSweData.getTimestamp()).thenReturn(timestamp);
         expectedTime = "_23_";
-        expectedFilename = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'").format(mockTimestamp) + expectedTime + "fakeTso_fakeType_fakeExample";
+        expectedFilename = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'").format(timestamp) + expectedTime + "fakeTso_fakeType_fakeExample";
         actualFilename = cgmesExportService.buildCgmesFilename(mockedSweData, tso, type, version);
         assertEquals(expectedFilename, actualFilename);
     }
@@ -169,11 +162,9 @@ class CgmesExportServiceTest {
     @Test
     void buildLastSecureCgmesNoValidStep() {
         final DichotomyResult<SweDichotomyValidationData> dichotomyResult = DichotomyResult.buildFromRaoFailure("test");
-        final String result = cgmesExportService.buildAndExportLastSecureCgmesFiles(DichotomyDirection.ES_FR,
-                                                                                    mockedSweData,
-                                                                                    mockedTemporaryBoundariesPath,
-                                                                                    dichotomyResult,
-                                                                                    mock(SweTaskParameters.class));
+        final String result = cgmesExportService.buildAndExportLastSecureCgmesFiles(
+            DichotomyDirection.ES_FR, mockedSweData, boundariesDirectoryPath, dichotomyResult, mock(SweTaskParameters.class)
+        );
         assertNull(result);
     }
 
@@ -184,42 +175,41 @@ class CgmesExportServiceTest {
         @SuppressWarnings("unchecked")
         final DichotomyResult<SweDichotomyValidationData> dichotomyResult = mock(DichotomyResult.class);
         when(dichotomyResult.hasValidStep()).thenReturn(true);
-        final String result = spyCgmesExportService.buildAndExportLastSecureCgmesFiles(DichotomyDirection.ES_FR,
-                                                                                       mockedSweData,
-                                                                                       mockedTemporaryBoundariesPath,
-                                                                                       dichotomyResult,
-                                                                                       mock(SweTaskParameters.class));
+        final String result = spyCgmesExportService.buildAndExportLastSecureCgmesFiles(
+            DichotomyDirection.ES_FR, mockedSweData, boundariesDirectoryPath, dichotomyResult, mock(SweTaskParameters.class)
+        );
         assertEquals("Test", result);
     }
 
     @Test
     void buildCgmesFilesTempBoundaryFileTest() {
-
         final Logger logger = (Logger) LoggerFactory.getLogger(CgmesExportService.class);
         final ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
 
         @SuppressWarnings("unchecked")
-        final DichotomyStepResult<SweDichotomyValidationData> mockStepResult = mock(DichotomyStepResult.class);
-        final SweDichotomyValidationData mockSweValidationData = mock(SweDichotomyValidationData.class);
-        when(mockStepResult.getValidationData()).thenReturn(mockSweValidationData);
-        final RaoSuccessResponse mockRaoSuccessResponse = mock(RaoSuccessResponse.class);
-        when(mockStepResult.getValidationData().getRaoResponse()).thenReturn(mockRaoSuccessResponse);
+        final DichotomyStepResult<SweDichotomyValidationData> stepResult = mock(DichotomyStepResult.class);
+        final SweDichotomyValidationData sweValidationData = mock(SweDichotomyValidationData.class);
+        when(stepResult.getValidationData()).thenReturn(sweValidationData);
+        final RaoSuccessResponse raoSuccessResponse = mock(RaoSuccessResponse.class);
+        when(stepResult.getValidationData().getRaoResponse()).thenReturn(raoSuccessResponse);
 
-        when(urlValidationService.openUrlStream(anyString()))
-                .thenThrow(new RuntimeException("stop here"));
-        assertThrows(RuntimeException.class,
-                     () -> cgmesExportService.buildAndExportCgmesFiles(DichotomyDirection.ES_FR,
-                                                                       mockedSweData,
-                                                                       temporaryBoundariesPath,
-                                                                       mock(SweTaskParameters.class),
-                                                                       mockStepResult,
-                                                                       true));
+        when(urlValidationService.openUrlStream(anyString())).thenThrow(new RuntimeException("stop here"));
+        assertThrows(
+            RuntimeException.class,
+            () -> cgmesExportService.buildAndExportCgmesFiles(
+                DichotomyDirection.ES_FR,
+                mockedSweData,
+                boundariesDirectoryPath,
+                mock(SweTaskParameters.class),
+                stepResult,
+                true
+            )
+        );
         assertThat(appender.list)
                 .extracting(ILoggingEvent::getFormattedMessage)
-                .contains("BOUNDARY_LOCATION: " + temporaryBoundariesPath);
-
+                .contains("BOUNDARY_LOCATION: " + boundariesDirectoryPath);
     }
 
     @Test
@@ -227,11 +217,9 @@ class CgmesExportServiceTest {
         @SuppressWarnings("unchecked")
         final DichotomyResult<SweDichotomyValidationData> dichotomyResult = mock(DichotomyResult.class);
         when(dichotomyResult.getLowestInvalidStep()).thenReturn(null);
-        final String result = cgmesExportService.buildAndExportFirstUnsecureCgmesFiles(DichotomyDirection.ES_FR,
-                                                                                       mockedSweData,
-                                                                                       mockedTemporaryBoundariesPath,
-                                                                                       dichotomyResult,
-                                                                                       mock(SweTaskParameters.class));
+        final String result = cgmesExportService.buildAndExportFirstUnsecureCgmesFiles(
+            DichotomyDirection.ES_FR, mockedSweData, boundariesDirectoryPath, dichotomyResult, mock(SweTaskParameters.class)
+        );
         assertNull(result);
     }
 
@@ -242,26 +230,24 @@ class CgmesExportServiceTest {
         @SuppressWarnings("unchecked")
         final DichotomyResult<SweDichotomyValidationData> dichotomyResult = mock(DichotomyResult.class);
         @SuppressWarnings("unchecked")
-        final DichotomyStepResult<SweDichotomyValidationData> mockStepResult = mock(DichotomyStepResult.class);
-        when(dichotomyResult.getLowestInvalidStep()).thenReturn(mockStepResult);
-        final SweDichotomyValidationData mockSweValidationData = mock(SweDichotomyValidationData.class);
-        when(mockStepResult.getValidationData()).thenReturn(mockSweValidationData);
-        final String result = spyCgmesExportService.buildAndExportFirstUnsecureCgmesFiles(DichotomyDirection.ES_FR,
-                                                                                          mockedSweData,
-                                                                                          mockedTemporaryBoundariesPath,
-                                                                                          dichotomyResult,
-                                                                                          mock(SweTaskParameters.class));
+        final DichotomyStepResult<SweDichotomyValidationData> stepResult = mock(DichotomyStepResult.class);
+        when(dichotomyResult.getLowestInvalidStep()).thenReturn(stepResult);
+        final SweDichotomyValidationData sweValidationData = mock(SweDichotomyValidationData.class);
+        when(stepResult.getValidationData()).thenReturn(sweValidationData);
+        final String result = spyCgmesExportService.buildAndExportFirstUnsecureCgmesFiles(
+            DichotomyDirection.ES_FR, mockedSweData, boundariesDirectoryPath, dichotomyResult, mock(SweTaskParameters.class)
+        );
         assertEquals("Test", result);
     }
 
     @Test
     void exportCgmesFilesTest() throws IOException {
         final String networkFileName = "/export_cgmes/TestCase_with_swe_countries.xiidm";
-        Network network = setTestNetwork(networkFileName);
-        Map<CgmesFileType, SweFileResource> cgmesInputFiles = getCgmesInputFiles();
-        final SweData sweData = createSweData(cgmesInputFiles, mockedBoundariesFiles);
+        final Network network = setTestNetwork(networkFileName);
+        final Map<CgmesFileType, SweFileResource> cgmesInputFiles = getCgmesInputFiles();
+        final SweData sweData = createSweData(cgmesInputFiles, List.of());
 
-        final Map<String, ByteArrayOutputStream> cgmesFiles = cgmesExportService.generateCgmesFiles(network, sweData, temporaryBoundariesPath);
+        final Map<String, ByteArrayOutputStream> cgmesFiles = cgmesExportService.generateCgmesFiles(network, sweData, boundariesDirectoryPath);
 
         assertEquals(10, cgmesFiles.size());
         assertTrue(cgmesFiles.containsKey("20230731T0030Z_2D_REE_SSH_001"));
@@ -282,23 +268,25 @@ class CgmesExportServiceTest {
         // Checking that extension was added to network
         final CgmesMetadataModels modelsExtension = network.getExtension(CgmesMetadataModels.class);
         assertNotNull(modelsExtension);
-        final CgmesMetadataModel svModel = modelsExtension.getModelForSubset(stateVariable).orElseThrow(() -> new IllegalStateException(
-                "No model found for subset " + stateVariable));
+        final CgmesMetadataModel svModel = modelsExtension.getModelForSubset(stateVariable)
+            .orElseThrow(() -> new IllegalStateException("No model found for subset " + stateVariable));
         assertEquals("sv-id-test1", svModel.getSupersedes().toArray()[0]);
         assertFalse(svModel.getDependentOn().contains("ssh-id-test1")); //initial ssh id removed from sv dependencies
         assertTrue(svModel.getDependentOn().contains("tp-id-test1")); // Initial tp id is kept
         assertEquals(4, svModel.getDependentOn().size()); // Initial tp id + 3 new ssh ids generated during export
 
         // Checking that the extension was correctly exported in the SV
-        Properties importParams = new Properties();
+        final Properties importParams = new Properties();
         importParams.put(CgmesImport.SOURCE_FOR_IIDM_ID, CgmesImport.SOURCE_FOR_IIDM_ID_RDFID);
-        final Network outputNetwork = Network.read(filePath, LocalComputationManager.getDefault(), Suppliers.memoize(ImportConfig::load).get(), importParams);
+        final Network outputNetwork = Network.read(
+            filePath, LocalComputationManager.getDefault(), Suppliers.memoize(ImportConfig::load).get(), importParams
+        );
         assertNotNull(outputNetwork);
         final Network subnetwork = (Network) outputNetwork.getSubnetworks().toArray()[0];
         final CgmesMetadataModels modelsExtensionOutput = subnetwork.getExtension(CgmesMetadataModels.class);
         assertNotNull(modelsExtensionOutput);
-        final CgmesMetadataModel svModelOutput = modelsExtensionOutput.getModelForSubset(stateVariable).orElseThrow(() -> new IllegalStateException(
-                "No model found for subset " + stateVariable));
+        final CgmesMetadataModel svModelOutput = modelsExtensionOutput.getModelForSubset(stateVariable)
+            .orElseThrow(() -> new IllegalStateException("No model found for subset " + stateVariable));
         assertEquals("http://entsoe.eu/CIM/StateVariables/4/1", svModelOutput.getProfiles().stream().findFirst().get());
         assertEquals(1, svModelOutput.getVersion());
         assertEquals("http://www.coreso.eu/OperationalPlanning", svModelOutput.getModelingAuthoritySet());
@@ -317,11 +305,11 @@ class CgmesExportServiceTest {
         // Test Node Breaker Topology for REN only - TP files are retrieved for only RTE and REE
         String networkFileName = "/export_cgmes/TestCase_with_swe_countries_node_breaker_PT.xiidm";
         Network network = setTestNetwork(networkFileName);
-        Map<CgmesFileType, SweFileResource> cgmesInputFiles = getCgmesInputFiles();
-        final SweData sweData = createSweData(cgmesInputFiles, mockedBoundariesFiles);
-        cgmesExportService.generateCgmesFiles(network, sweData, temporaryBoundariesPath);
+        final Map<CgmesFileType, SweFileResource> cgmesInputFiles = getCgmesInputFiles();
+        final SweData sweData = createSweData(cgmesInputFiles, List.of());
+        cgmesExportService.generateCgmesFiles(network, sweData, boundariesDirectoryPath);
 
-        List<String> matchingLogsNodeBreaker = appender.list.stream()
+        final List<String> matchingLogsNodeBreaker = appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
                 .filter(msg -> msg.contains("Retrieving TP file"))
                 .toList();
@@ -332,9 +320,9 @@ class CgmesExportServiceTest {
         // Test Bus Breaker Topology for all TSO - TP files are retrieved for the 3 TSO
         networkFileName = "/export_cgmes/TestCase_with_swe_countries.xiidm";
         network = setTestNetwork(networkFileName);
-        cgmesExportService.generateCgmesFiles(network, sweData, temporaryBoundariesPath);
+        cgmesExportService.generateCgmesFiles(network, sweData, boundariesDirectoryPath);
 
-        List<String> matchingLogsBusBreaker = appender.list.stream()
+        final List<String> matchingLogsBusBreaker = appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
                 .filter(msg -> msg.contains("Retrieving TP file"))
                 .toList();
@@ -344,14 +332,12 @@ class CgmesExportServiceTest {
     @Test
     void exportCgmesSshTest() throws IOException {
         final String networkFileName = "/export_cgmes/TestCase_with_swe_countries.xiidm";
-        Network network = setTestNetwork(networkFileName);
-        final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), mockedBoundariesFiles);
+        final Network network = setTestNetwork(networkFileName);
+        final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), List.of());
 
-        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(network,
-                                                                                                         sweData,
-                                                                                                         new ArrayList<>(),
-                                                                                                         new ArrayList<>(),
-                                                                                                         temporaryBoundariesPath);
+        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(
+            network, sweData, new ArrayList<>(), new ArrayList<>(), boundariesDirectoryPath
+        );
         assertEquals(3, sshFiles.size());
         assertTrue(sshFiles.containsKey("20230731T0030Z_2D_REE_SSH_001"));
         assertTrue(sshFiles.containsKey("20230731T0030Z_2D_REN_SSH_001"));
@@ -362,13 +348,11 @@ class CgmesExportServiceTest {
     void exportCgmesSshTpNodeBreakerTest() throws IOException {
         final String networkFileName = "/export_cgmes/TestCase_with_swe_countries_node_breaker_PT.xiidm";
         final Network network = Network.read(networkFileName, getClass().getResourceAsStream(networkFileName));
-        final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), mockedBoundariesFiles);
+        final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), List.of());
 
-        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(network,
-                                                                                                         sweData,
-                                                                                                         new ArrayList<>(),
-                                                                                                         new ArrayList<>(),
-                                                                                                         temporaryBoundariesPath);
+        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(
+            network, sweData, new ArrayList<>(), new ArrayList<>(), boundariesDirectoryPath
+        );
         // As PT (REN) has a Node Beraker Typoology, T file is created for the REN TSO
         assertEquals(4, sshFiles.size());
         assertTrue(sshFiles.containsKey("20230731T0030Z_2D_REE_SSH_001"));
@@ -379,57 +363,59 @@ class CgmesExportServiceTest {
 
     @Test
     void exportCgmesFilesWithMissingCountryTest() throws IOException {
-        //In cas of subnetwork contains many countries it will not be exported
+        //If subnetwork contains many countries, it will not be exported
         final String networkFileName = "/export_cgmes/TestCase_with_swe_countries_error.xiidm";
         final Network network = Network.read(networkFileName, getClass().getResourceAsStream(networkFileName));
 
         final SweFileResource sweFileResource = new SweFileResource("name", "url");
         final SweRequest sweRequest = createSweRequest(sweFileResource);
-        List<SweFileResource> boundariesFiles = List.of(sweRequest.getBoundaryEq(), sweRequest.getBoundaryTp());
+        final List<SweFileResource> boundariesFiles = List.of(sweRequest.getBoundaryEq(), sweRequest.getBoundaryTp());
         final SweData sweData = createSweData(new EnumMap<>(CgmesFileType.class), boundariesFiles);
 
-        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(network,
-                                                                                                         sweData,
-                                                                                                         new ArrayList<>(),
-                                                                                                         new ArrayList<>(),
-                                                                                                         temporaryBoundariesPath);
+        final Map<String, ByteArrayOutputStream> sshFiles = cgmesExportService.createSshAndTpFilesForAllTso(
+            network, sweData, new ArrayList<>(), new ArrayList<>(), boundariesDirectoryPath
+        );
         assertEquals(2, sshFiles.size());
         assertFalse(sshFiles.containsKey("20230731T0030Z_2D_REE_SSH_001"));
         assertTrue(sshFiles.containsKey("20230731T0030Z_2D_RTEFRANCE_SSH_001"));
     }
 
-    private static @NonNull SweData createSweData(Map<CgmesFileType, SweFileResource> cgmesInputFiles,
-                                                  List<SweFileResource> boundariesFiles) {
+    private static SweData createSweData(final Map<CgmesFileType, SweFileResource> cgmesInputFiles,
+                                         final List<SweFileResource> boundariesFiles) {
         @SuppressWarnings("unchecked")
         List<HvdcInformation> hvdcInformationList = Collections.EMPTY_LIST;
-        return new SweData("id", "runId", OffsetDateTime.parse("2023-07-31T00:30:00Z"),
-                           ProcessType.D2CC, null, null, null,
-                           null, null, null, "glskUrl",
-                           "CracEsPt", "CracFrEs",
-                           "raoParametersEsFrUrl", "raoParametersEsPtUrl",
-                           hvdcInformationList, cgmesInputFiles, boundariesFiles);
+        return new SweData(
+            "id", "runId", OffsetDateTime.parse("2023-07-31T00:30:00Z"),
+            ProcessType.D2CC, null, null, null,
+            null, null, null, "glskUrl",
+            "CracEsPt", "CracFrEs",
+            "raoParametersEsFrUrl", "raoParametersEsPtUrl",
+            hvdcInformationList, cgmesInputFiles, boundariesFiles
+        );
     }
 
-    private static @NonNull SweRequest createSweRequest(final SweFileResource sweFileResource) {
-        return new SweRequest("id", "runId", ProcessType.D2CC,
-                              OffsetDateTime.now(), sweFileResource, sweFileResource, sweFileResource,
-                              sweFileResource, sweFileResource, sweFileResource, sweFileResource, sweFileResource,
-                              sweFileResource, sweFileResource, sweFileResource,
-                              new SweFileResource("boundaryEqName", "boundaryEqUrl"),
-                              new SweFileResource("boundaryTpName", "boundaryTpUrl"),
-                              sweFileResource, new ArrayList<>());
+    private static SweRequest createSweRequest(final SweFileResource sweFileResource) {
+        return new SweRequest(
+            "id", "runId", ProcessType.D2CC,
+            OffsetDateTime.now(), sweFileResource, sweFileResource, sweFileResource,
+            sweFileResource, sweFileResource, sweFileResource, sweFileResource, sweFileResource,
+            sweFileResource, sweFileResource, sweFileResource,
+            new SweFileResource("boundaryEqName", "boundaryEqUrl"),
+            new SweFileResource("boundaryTpName", "boundaryTpUrl"),
+            sweFileResource, new ArrayList<>()
+        );
     }
 
-    private void exportCgmesZipFile(Map<String, ByteArrayOutputStream> mapCgmesFiles,
-                                    String path) throws IOException {
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    private void exportCgmesZipFile(final Map<String, ByteArrayOutputStream> mapCgmesFiles,
+                                    final String path) throws IOException {
+        try (final ByteArrayOutputStream baos = new ByteArrayOutputStream();
              ZipOutputStream zipOs = new ZipOutputStream(baos)) {
 
-            for (var entry : mapCgmesFiles.entrySet()) {
+            for (final Map.Entry<String, ByteArrayOutputStream> entry : mapCgmesFiles.entrySet()) {
                 zipOs.putNextEntry(new ZipEntry(entry.getKey() + ".xml"));
-                byte[] bytes = new byte[1024];
+                final byte[] bytes = new byte[1024];
                 int length;
-                InputStream is = new ByteArrayInputStream(entry.getValue().toByteArray());
+                final InputStream is = new ByteArrayInputStream(entry.getValue().toByteArray());
                 while ((length = is.read(bytes)) >= 0) {
                     zipOs.write(bytes, 0, length);
                 }
@@ -442,7 +428,7 @@ class CgmesExportServiceTest {
         }
     }
 
-    private Network setTestNetwork(String networkFileName) {
+    private Network setTestNetwork(final String networkFileName) {
         final Network network = Network.read(networkFileName, getClass().getResourceAsStream(networkFileName));
         final String subNetwork = "urn:uuid:563eadb1-4dfa-9784-a7ad-c8eddaaf3103"; //subnetwork of REE
         network.getSubnetwork(subNetwork)
@@ -468,7 +454,7 @@ class CgmesExportServiceTest {
     }
 
     private Map<CgmesFileType, SweFileResource> getCgmesInputFiles() {
-        Map<CgmesFileType, SweFileResource> cgmesInputFiles = new EnumMap<>(CgmesFileType.class);
+        final Map<CgmesFileType, SweFileResource> cgmesInputFiles = new EnumMap<>(CgmesFileType.class);
 
         cgmesInputFiles.put(CgmesFileType.REE_EQ, new SweFileResource("REE_EQ.xml", Objects.requireNonNull(getClass().getResource("/network/MicroGrid_SWE/network_ES_EQ.xml")).toExternalForm()));
         cgmesInputFiles.put(CgmesFileType.REE_TP, new SweFileResource("REE_TP.xml", Objects.requireNonNull(getClass().getResource("/network/MicroGrid_SWE/network_ES_TP.xml")).toExternalForm()));
