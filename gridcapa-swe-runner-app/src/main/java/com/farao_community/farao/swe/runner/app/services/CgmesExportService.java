@@ -73,6 +73,7 @@ public class CgmesExportService {
     private static final double DEFAULT_P_TOLERANCE = 10;
     private static final int DEFAULT_VERSION = 1;
     private static final DateTimeFormatter CGMES_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmm'Z'_'[process]_[tso]_[type]_[version]'");
+    private static final Properties TSO_FILES_EXPORT_PARAMS = new Properties();
     private static final Properties SV_FILE_EXPORT_PARAMS = new Properties();
 
     private static final String MODELING_AUTHORITY_DEFAULT_VALUE = "https://farao-community.github.io/";
@@ -84,6 +85,10 @@ public class CgmesExportService {
     private final ProcessConfiguration processConfiguration;
 
     static {
+        TSO_FILES_EXPORT_PARAMS.put(CgmesExport.EXPORT_BOUNDARY_POWER_FLOWS, true);
+        TSO_FILES_EXPORT_PARAMS.put(CgmesExport.NAMING_STRATEGY, NamingStrategyFactory.CGMES);
+        TSO_FILES_EXPORT_PARAMS.put(CgmesExport.CGM_EXPORT_WITH_TP, "IGM");
+
         SV_FILE_EXPORT_PARAMS.put(CgmesExport.PROFILES, "SV");
         SV_FILE_EXPORT_PARAMS.put(CgmesExport.EXPORT_BOUNDARY_POWER_FLOWS, true);
         SV_FILE_EXPORT_PARAMS.put(CgmesExport.NAMING_STRATEGY, NamingStrategyFactory.CGMES);
@@ -231,12 +236,9 @@ public class CgmesExportService {
         // List of CGMES files to create : SSH files and potential TP files in case of Node Breaker Topology
         final List<String> cgmesProfile = defineCgmesProfilesFromTopology(network);
         final Properties tsoFilesExportParams = new Properties();
+        tsoFilesExportParams.putAll(TSO_FILES_EXPORT_PARAMS);
         tsoFilesExportParams.put(CgmesExport.PROFILES, cgmesProfile);
-        tsoFilesExportParams.put(CgmesExport.EXPORT_BOUNDARY_POWER_FLOWS, true);
-        tsoFilesExportParams.put(CgmesExport.NAMING_STRATEGY, NamingStrategyFactory.CGMES);
-        tsoFilesExportParams.put(CgmesExport.CGM_EXPORT_WITH_TP, "IGM");
-        final String boundaryFileLocation = CgmesImport.BOUNDARY_LOCATION;
-        tsoFilesExportParams.put(boundaryFileLocation, boundariesDirectory.toString());
+        tsoFilesExportParams.put(CgmesImport.BOUNDARY_LOCATION, boundariesDirectory.toString());
         updateModelAuthorityParameter(tso, tsoFilesExportParams);
         network.write("CGMES", tsoFilesExportParams, memDataSource);
         updateSshMetadataModel(network, inputSshIds, outputSshIds);
