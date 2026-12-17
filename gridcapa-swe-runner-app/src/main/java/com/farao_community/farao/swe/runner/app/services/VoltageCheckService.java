@@ -9,26 +9,23 @@ package com.farao_community.farao.swe.runner.app.services;
 import com.farao_community.farao.dichotomy.api.results.DichotomyResult;
 import com.farao_community.farao.gridcapa_swe_commons.dichotomy.DichotomyDirection;
 import com.farao_community.farao.gridcapa_swe_commons.exception.SweInternalException;
-import com.farao_community.farao.gridcapa_swe_commons.loadflow.LoadFlowUtil;
 import com.farao_community.farao.gridcapa_swe_commons.resource.ProcessType;
-
 import com.farao_community.farao.swe.runner.app.configurations.ExportNetworkConfiguration;
 import com.farao_community.farao.swe.runner.app.domain.SweData;
 import com.farao_community.farao.swe.runner.app.domain.SweDichotomyValidationData;
 import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.utils.FaillingNetworkExportUtils;
-import com.farao_community.farao.swe.runner.app.utils.OpenLoadFlowParametersUtil;
 import com.farao_community.farao.swe.runner.app.utils.UrlValidationService;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlow;
-import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.VoltageCnec;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.MonitoringInput;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
 import com.powsybl.openrao.monitoring.voltage.VoltageMonitoring;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import org.slf4j.Logger;
 import org.springframework.stereotype.Service;
 
@@ -61,10 +58,10 @@ public class VoltageCheckService {
         this.fileExporter = fileExporter;
     }
 
-    public Optional<RaoResultWithVoltageMonitoring> runVoltageCheck(final SweData sweData,
-                                                                    final DichotomyResult<SweDichotomyValidationData> dichotomyResult,
-                                                                    final SweTaskParameters sweTaskParameters,
-                                                                    final DichotomyDirection direction) {
+    public Optional<RaoResult> runVoltageCheck(final SweData sweData,
+                                               final DichotomyResult<SweDichotomyValidationData> dichotomyResult,
+                                               final SweTaskParameters sweTaskParameters,
+                                               final DichotomyDirection direction) {
 
         if (!sweTaskParameters.isRunVoltageCheck()) {
             businessLogger.info("Voltage check disabled in configuration and will not be run.");
@@ -81,15 +78,11 @@ public class VoltageCheckService {
         try {
             final Crac crac = sweData.getCracFrEs().getCrac();
             final Network network = getNetworkWithPra(dichotomyResult);
-            final LoadFlowParameters loadFlowParameters = OpenLoadFlowParametersUtil.getLoadFlowParameters(sweTaskParameters);
             final MonitoringInput input = MonitoringInput.buildWithVoltage(network, crac, dichotomyResult.getHighestValidStep().getRaoResult()).build();
-            final RaoResultWithVoltageMonitoring result =
-                (RaoResultWithVoltageMonitoring) VoltageMonitoring.runAndUpdateRaoResult(
-                    LoadFlow.find().getName(),
-                    loadFlowParameters,
-                    LoadFlowUtil.getMdcCompliantComputationManager(),
-                    4,
-                    input);
+            RaoParameters raoParameters = fileExporter.getSweRaoParameters(sweTaskParameters);
+            final RaoResult result = VoltageMonitoring.runAndUpdateRaoResult(LoadFlow.find().getName(), raoParameters,
+                            4, input, false);
+
             generateHighAndLowVoltageConstraints(result, crac, network, sweData.getTimestamp(), sweData.getProcessType()).forEach(businessLogger::warn);
             return Optional.of(result);
         } catch (final Exception e) {
@@ -98,7 +91,7 @@ public class VoltageCheckService {
         }
     }
 
-    protected List<String> generateHighAndLowVoltageConstraints(final RaoResultWithVoltageMonitoring result,
+    protected List<String> generateHighAndLowVoltageConstraints(final RaoResult result,
                                                                 final Crac crac, final Network network,
                                                                 final OffsetDateTime targetProcessDateTime, final ProcessType processType) {
         final List<String> voltageConstraints = new ArrayList<>();

@@ -13,10 +13,10 @@ import com.farao_community.farao.gridcapa_swe_commons.dichotomy.DichotomyDirecti
 import com.farao_community.farao.swe.runner.app.domain.SweData;
 import com.farao_community.farao.swe.runner.app.domain.SweDichotomyValidationData;
 import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
+import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
 import org.slf4j.Logger;
 import org.springframework.stereotype.Service;
 
@@ -82,7 +82,7 @@ public class DichotomyLogging {
     public void generateSummaryEvents(final DichotomyDirection direction,
                                       final DichotomyResult<SweDichotomyValidationData> dichotomyResult,
                                       final SweData sweData,
-                                      final Optional<RaoResultWithVoltageMonitoring> voltageMonitoringResult,
+                                      final Optional<RaoResult> voltageMonitoringResult,
                                       final SweTaskParameters sweTaskParameters,
                                       final OffsetDateTime startTime) {
         String limitingElement = NONE;
@@ -152,11 +152,11 @@ public class DichotomyLogging {
     }
 
     private static String getVoltageCheckResult(final DichotomyDirection direction,
-                                                final Optional<RaoResultWithVoltageMonitoring> voltageMonitoringResult,
+                                                final Optional<RaoResult> voltageMonitoringResult,
                                                 final SweTaskParameters sweTaskParameters) {
         if (sweTaskParameters.isRunVoltageCheck() && isBetweenFranceAndSpain(direction)) {
             if (voltageMonitoringResult.isPresent()) {
-                return String.valueOf(voltageMonitoringResult.get().getSecurityStatus());
+                return String.valueOf(voltageMonitoringResult.get().isSecure(PhysicalParameter.VOLTAGE));
             } else {
                 return FAILURE;
             }

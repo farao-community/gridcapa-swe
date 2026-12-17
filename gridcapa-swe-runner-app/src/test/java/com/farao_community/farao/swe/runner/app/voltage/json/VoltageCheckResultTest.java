@@ -6,7 +6,6 @@
  */
 package com.farao_community.farao.swe.runner.app.voltage.json;
 
-import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
@@ -24,7 +23,7 @@ class VoltageCheckResultTest {
     @Test
     void testNullListParameter() {
         final NullPointerException npe = assertThrows(NullPointerException.class, () -> {
-            new VoltageCheckResult(Cnec.SecurityStatus.SECURE, null);
+            new VoltageCheckResult(true, null);
             fail("No is secure parameter");
         });
         assertEquals("The value of constraintElements cannot be null in VoltageCheckResult", npe.getMessage());
@@ -32,8 +31,8 @@ class VoltageCheckResultTest {
 
     @Test
     void testOk() {
-        final VoltageCheckResult result = new VoltageCheckResult(Cnec.SecurityStatus.SECURE, Collections.emptyList());
-        assertEquals(Cnec.SecurityStatus.SECURE, result.getStatus());
+        final VoltageCheckResult result = new VoltageCheckResult(true, Collections.emptyList());
+        assertTrue(result.getStatus());
         assertTrue(result.getConstraintElements().isEmpty());
     }
 }

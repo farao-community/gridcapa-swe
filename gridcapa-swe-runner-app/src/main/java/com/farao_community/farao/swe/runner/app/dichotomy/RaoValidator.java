@@ -37,7 +37,7 @@ import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.monitoring.MonitoringInput;
 import com.powsybl.openrao.monitoring.angle.AngleMonitoring;
-import com.powsybl.openrao.monitoring.results.RaoResultWithAngleMonitoring;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,7 +58,6 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
     private final SweData sweData;
     private final DichotomyDirection direction;
     private final boolean runAngleCheck;
-    private final LoadFlowParameters loadFlowParameters;
     private final SweTaskParameters sweTaskParameters;
     private int variantCounter = 0;
     private static final String REGION = "SWE";
@@ -81,7 +80,6 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
         this.sweData = sweData;
         this.direction = direction;
         this.runAngleCheck = runAngleCheck;
-        this.loadFlowParameters = loadFlowParameters;
         this.businessLogger = businessLogger;
         this.sweTaskParameters = sweTaskParameters;
         this.pstsToRegulate = pstConfiguration.getPstsToRegulate().stream()
@@ -120,8 +118,10 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
                     raoResponse.getRaoResultFileUrl(),
                     fileImporter.importCracFromJson(raoResponse.getCracFileUrl(), network)
             );
+
+            RaoParameters raoParameters = fileExporter.getSweRaoParameters(sweTaskParameters);
             if (this.runAngleCheck && isPortugalInDirection() && raoResult.isSecure(PhysicalParameter.FLOW)) {
-                return runAngleMonitoring(network, raoResult, raoResponse);
+                return runAngleMonitoring(network, raoResult, raoParameters, raoResponse);
             } else if (!isPortugalInDirection()) {
                 final DichotomyStepResult<SweDichotomyValidationData> raoResultWithPstRegulation = runPstRegulation(
                         network, scaledNetworkVariantId, raoResult, raoResponse
@@ -153,13 +153,13 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
 
     private DichotomyStepResult<SweDichotomyValidationData> runAngleMonitoring(final Network network,
                                                                                final RaoResult raoResult,
+                                                                               final RaoParameters raoParameters,
                                                                                final RaoSuccessResponse raoResponse) {
         final Crac crac = sweData.getCracEsPt().getCrac();
         final MonitoringInput input = MonitoringInput.buildWithAngle(network, crac, raoResult, fileImporter.importCimGlskDocument(sweData.getGlskUrl()).getZonalScalable(network, sweData.getTimestamp().toInstant())).build();
-        final RaoResultWithAngleMonitoring raoResultWithAngleMonitoring =
-                (RaoResultWithAngleMonitoring) AngleMonitoring.runAndUpdateRaoResult(
+        final RaoResult raoResultWithAngleMonitoring = AngleMonitoring.runAndUpdateRaoResult(
                         LoadFlow.find().getName(),
-                        loadFlowParameters,
+                        raoParameters,
                         LoadFlowUtil.getMdcCompliantComputationManager(),
                         4,
                         input);

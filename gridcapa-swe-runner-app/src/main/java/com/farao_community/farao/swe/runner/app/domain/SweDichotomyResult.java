@@ -8,7 +8,7 @@ package com.farao_community.farao.swe.runner.app.domain;
 
 import com.farao_community.farao.dichotomy.api.results.DichotomyResult;
 import com.farao_community.farao.gridcapa_swe_commons.dichotomy.DichotomyDirection;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 
 import java.util.Optional;
 
@@ -19,7 +19,7 @@ public class SweDichotomyResult {
 
     private final DichotomyDirection dichotomyDirection;
     private final DichotomyResult<SweDichotomyValidationData> dichotomyResult;
-    private final Optional<RaoResultWithVoltageMonitoring> voltageMonitoringResult;
+    private final Optional<RaoResult> voltageMonitoringResult;
     private final String exportedLastSecureCgmesUrl;
     private final String exportedFirstUnsecureCgmesUrl;
     private final String highestValidStepUrl;
@@ -30,7 +30,7 @@ public class SweDichotomyResult {
 
     public SweDichotomyResult(DichotomyDirection dichotomyDirection,
                               DichotomyResult<SweDichotomyValidationData> dichotomyResult,
-                              Optional<RaoResultWithVoltageMonitoring> voltageMonitoringResult,
+                              Optional<RaoResult> voltageMonitoringResult,
                               String exportedLastSecureCgmesUrl,
                               String exportedFirstUnsecureCgmesUrl,
                               String highestValidStepUrl,
@@ -78,7 +78,7 @@ public class SweDichotomyResult {
         return dichotomyResult;
     }
 
-    public Optional<RaoResultWithVoltageMonitoring> getVoltageMonitoringResult() {
+    public Optional<RaoResult> getVoltageMonitoringResult() {
         return voltageMonitoringResult;
     }
 

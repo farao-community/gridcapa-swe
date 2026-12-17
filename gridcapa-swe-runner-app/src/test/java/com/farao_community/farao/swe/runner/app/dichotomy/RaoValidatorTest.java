@@ -33,7 +33,8 @@ import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.io.cim.craccreator.CimCracCreationContext;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
-import com.powsybl.openrao.monitoring.results.RaoResultWithAngleMonitoring;
+import com.powsybl.openrao.data.raoresult.api.extension.AngleResult;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -47,11 +48,17 @@ import java.time.OffsetDateTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.when;
+
+//import com.powsybl.glsk.commons.ZonalData;
+//import com.powsybl.openrao.commons.PhysicalParameter;
+//import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
+
 /**
  * @author Marc Schwitzguébel {@literal <marc.schwitzguebel at rte-france.com>}
  */
@@ -89,6 +96,8 @@ class RaoValidatorTest {
     private CimGlskDocument cimGlskDocument;
     @Mock
     private SweTaskParameters sweTaskParameters;
+    @Mock
+    private RaoParameters raoParameters;
 
     private static final Instant CURATIVE_INSTANT = Mockito.mock(Instant.class);
 
@@ -116,6 +125,8 @@ class RaoValidatorTest {
         when(cimGlskDocument.getZonalScalable(network)).thenReturn(zonalDataMock);
         DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
         when(lastStepMock.getRaoResult()).thenReturn(raoResult);
+        when(fileExporter.getSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
+
         try {
             DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
             assertNotNull(result);
@@ -176,6 +187,8 @@ class RaoValidatorTest {
         when(cimGlskDocument.getZonalScalable(network)).thenReturn(zonalDataMock);
         DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
         when(lastStepMock.getRaoResult()).thenReturn(raoResult);
+        when(fileExporter.getSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
+
         try {
             DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
             assertNotNull(result);
@@ -211,7 +224,7 @@ class RaoValidatorTest {
             DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
             assertNotNull(result);
             assertFalse(result.isFailed());
-            assertFalse(result.getRaoResult() instanceof RaoResultWithAngleMonitoring);
+            assertNull(result.getRaoResult().getExtension(AngleResult.class));
             assertEquals(SweDichotomyValidationData.AngleMonitoringStatus.NONE, result.getValidationData().getAngleMonitoringStatus());
         } catch (ValidationException | RaoInterruptionException e) {
             fail("RaoValidator shouldn't throw exception here", e);
@@ -240,7 +253,7 @@ class RaoValidatorTest {
             DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
             assertNotNull(result);
             assertFalse(result.isFailed());
-            assertFalse(result.getRaoResult() instanceof RaoResultWithAngleMonitoring);
+            assertNull(result.getRaoResult().getExtension(AngleResult.class));
             assertEquals(SweDichotomyValidationData.AngleMonitoringStatus.NONE, result.getValidationData().getAngleMonitoringStatus());
         } catch (ValidationException | RaoInterruptionException e) {
             fail("RaoValidator shouldn't throw exception here", e);

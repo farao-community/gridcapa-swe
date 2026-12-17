@@ -8,18 +8,18 @@
 package com.farao_community.farao.swe.runner.app.voltage;
 
 import com.powsybl.contingency.Contingency;
+import com.powsybl.openrao.commons.PhysicalParameter;
+import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.State;
-import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.VoltageCnec;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import org.mockito.Mockito;
 
 import java.util.Optional;
 
-import com.powsybl.openrao.commons.Unit;
 import static org.mockito.Mockito.when;
 
 /**
@@ -42,15 +42,15 @@ public final class VoltageMonitoringResultTestUtils {
     private static final Instant PREVENTIVE_INSTANT = Mockito.mock(Instant.class);
     private static final Instant CURATIVE_INSTANT = Mockito.mock(Instant.class);
 
-    public static RaoResultWithVoltageMonitoring getMonitoringResult() {
+    public static RaoResult getMonitoringResult() {
         when(PREVENTIVE_INSTANT.isPreventive()).thenReturn(true);
         when(PREVENTIVE_INSTANT.getKind()).thenReturn(InstantKind.PREVENTIVE);
         when(CURATIVE_INSTANT.isPreventive()).thenReturn(false);
         when(CURATIVE_INSTANT.isCurative()).thenReturn(true);
         when(CURATIVE_INSTANT.getKind()).thenReturn(InstantKind.CURATIVE);
-        RaoResultWithVoltageMonitoring voltageMonitoringResult = Mockito.mock(RaoResultWithVoltageMonitoring.class);
+        RaoResult voltageMonitoringResult = Mockito.mock(RaoResult.class);
         when(voltageMonitoringResult.getComputationStatus()).thenReturn(ComputationStatus.DEFAULT);
-        //
+
         VoltageCnec voltageCnec1 = Mockito.mock(VoltageCnec.class);
         State state1 = Mockito.mock(State.class);
         when(state1.getInstant()).thenReturn(PREVENTIVE_INSTANT);
@@ -58,7 +58,7 @@ public final class VoltageMonitoringResultTestUtils {
         when(voltageCnec1.getNetworkElementId()).thenReturn(NETWORK_1_ID);
         when(voltageCnec1.getUpperBound(Unit.KILOVOLT)).thenReturn(Optional.of(EXPECTED_UPPER_1));
         when(voltageCnec1.getLowerBound(Unit.KILOVOLT)).thenReturn(Optional.of(EXPECTED_LOWER_1));
-        //
+
         VoltageCnec voltageCnec2 = Mockito.mock(VoltageCnec.class);
         State state2 = Mockito.mock(State.class);
         when(state2.getInstant()).thenReturn(CURATIVE_INSTANT);
@@ -73,7 +73,7 @@ public final class VoltageMonitoringResultTestUtils {
         when(voltageMonitoringResult.getMaxVoltage(CURATIVE_INSTANT, voltageCnec1, Unit.KILOVOLT)).thenReturn(EXPECTED_MAX_1);
         when(voltageMonitoringResult.getMinVoltage(CURATIVE_INSTANT, voltageCnec2, Unit.KILOVOLT)).thenReturn(EXPECTED_MIN_0);
         when(voltageMonitoringResult.getMaxVoltage(CURATIVE_INSTANT, voltageCnec2, Unit.KILOVOLT)).thenReturn(EXPECTED_MAX_0);
-        when(voltageMonitoringResult.getSecurityStatus()).thenReturn(Cnec.SecurityStatus.SECURE);
+        when(voltageMonitoringResult.isSecure(PhysicalParameter.VOLTAGE)).thenReturn(true);
 
         return voltageMonitoringResult;
     }

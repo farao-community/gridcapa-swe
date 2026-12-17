@@ -24,7 +24,7 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.VoltageCnec;
 import com.powsybl.openrao.data.crac.io.cim.craccreator.CimCracCreationContext;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +41,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Marc Schwitzguébel {@literal <marc.schwitzguebel at rte-france.com>}
@@ -60,7 +62,7 @@ class VoltageCheckServiceTest {
 
     @Test
     void checkDoesntReturnVoltageCheckIfNotFrESBorder() {
-        Optional<RaoResultWithVoltageMonitoring> result = service.runVoltageCheck(null, null, sweTaskParameters, DichotomyDirection.ES_PT);
+        Optional<RaoResult> result = service.runVoltageCheck(null, null, sweTaskParameters, DichotomyDirection.ES_PT);
         assertTrue(result.isEmpty());
         result = service.runVoltageCheck(null, null, sweTaskParameters, DichotomyDirection.PT_ES);
         assertTrue(result.isEmpty());
@@ -69,7 +71,7 @@ class VoltageCheckServiceTest {
     @Test
     void checkDoesntReturnVoltageCheckIfParameterDisabled() {
         SweTaskParameters parameters = new SweTaskParameters(List.of(new TaskParameterDto("RUN_VOLTAGE_CHECK", "BOOLEAN", "false", "true")));
-        Optional<RaoResultWithVoltageMonitoring> result = service.runVoltageCheck(null, null, parameters, DichotomyDirection.ES_FR);
+        Optional<RaoResult> result = service.runVoltageCheck(null, null, parameters, DichotomyDirection.ES_FR);
         assertTrue(result.isEmpty());
     }
 
@@ -77,7 +79,7 @@ class VoltageCheckServiceTest {
     void checkReturnsEmptyVoltageCheckIfException() {
         DichotomyResult<SweDichotomyValidationData> dicho = Mockito.mock(DichotomyResult.class);
         Mockito.when(dicho.hasValidStep()).thenReturn(true);
-        Optional<RaoResultWithVoltageMonitoring> result = service.runVoltageCheck(null, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
+        Optional<RaoResult> result = service.runVoltageCheck(null, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
         assertTrue(result.isEmpty());
         result = service.runVoltageCheck(null, dicho, sweTaskParameters, DichotomyDirection.FR_ES);
         assertTrue(result.isEmpty());
@@ -87,7 +89,7 @@ class VoltageCheckServiceTest {
     void checkReturnsEmptyVoltageCheckIfNoValidStep() {
         DichotomyResult<SweDichotomyValidationData> dicho = Mockito.mock(DichotomyResult.class);
         Mockito.when(dicho.hasValidStep()).thenReturn(false);
-        Optional<RaoResultWithVoltageMonitoring> result = service.runVoltageCheck(null, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
+        Optional<RaoResult> result = service.runVoltageCheck(null, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
         assertTrue(result.isEmpty());
         result = service.runVoltageCheck(null, dicho, sweTaskParameters, DichotomyDirection.FR_ES);
         assertTrue(result.isEmpty());
@@ -95,7 +97,7 @@ class VoltageCheckServiceTest {
 
     @Test
     void checkReturnsVoltageCheck() throws URISyntaxException {
-        DichotomyResult<SweDichotomyValidationData> dicho = Mockito.mock(DichotomyResult.class);
+        DichotomyResult<SweDichotomyValidationData> dicho = mock(DichotomyResult.class);
         DichotomyStepResult<SweDichotomyValidationData> step = Mockito.mock(DichotomyStepResult.class);
         SweDichotomyValidationData data = Mockito.mock(SweDichotomyValidationData.class);
         RaoSuccessResponse raoResponse = Mockito.mock(RaoSuccessResponse.class);
@@ -111,7 +113,8 @@ class VoltageCheckServiceTest {
         Mockito.when(step.getRaoResult()).thenReturn(raoResult);
         Mockito.when(data.getRaoResponse()).thenReturn(raoResponse);
         Mockito.when(raoResponse.getNetworkWithPraFileUrl()).thenReturn(getClass().getResource(TEST_URL).toURI().toString());
-        Optional<RaoResultWithVoltageMonitoring> result = service.runVoltageCheck(sweData, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
+        when(fileExporter.getSweRaoParameters(sweTaskParameters)).thenReturn(mock(RaoParameters.class));
+        Optional<RaoResult> result = service.runVoltageCheck(sweData, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
         assertTrue(result.isPresent());
     }
 
@@ -133,26 +136,23 @@ class VoltageCheckServiceTest {
         Mockito.when(step.getRaoResult()).thenReturn(raoResult);
         Mockito.when(data.getRaoResponse()).thenReturn(raoResponse);
         Mockito.when(raoResponse.getNetworkWithPraFileUrl()).thenReturn("file:/returnEmpty");
-        Optional<RaoResultWithVoltageMonitoring> result = service.runVoltageCheck(sweData, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
+        Optional<RaoResult> result = service.runVoltageCheck(sweData, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
         assertTrue(result.isEmpty());
     }
 
     @Test
     void checkNoLogWhenNoConstraint() {
-        //Given
-        RaoResultWithVoltageMonitoring result = Mockito.mock(RaoResultWithVoltageMonitoring.class);
+        RaoResult result = Mockito.mock(RaoResult.class);
         Crac crac = Mockito.mock(Crac.class);
         Network network = Mockito.mock(Network.class);
         Mockito.when(crac.getVoltageCnecs()).thenReturn(Collections.emptySet());
 
-        //Expect
         assertTrue(service.generateHighAndLowVoltageConstraints(result, crac, network, OffsetDateTime.now(), ProcessType.D2CC).isEmpty());
     }
 
     @Test
     void checkLogHighAndLowVoltageConstraintsIfOutsideBounds() {
-        //Given
-        RaoResultWithVoltageMonitoring result = Mockito.mock(RaoResultWithVoltageMonitoring.class);
+        RaoResult result = Mockito.mock(RaoResult.class);
         VoltageCnec vc = Mockito.mock(VoltageCnec.class);
         State state = Mockito.mock(State.class);
         Mockito.when(vc.getState()).thenReturn(state);
@@ -169,9 +169,9 @@ class VoltageCheckServiceTest {
         Mockito.when(vc.getNetworkElementId()).thenReturn("VL1");
         Network network = Mockito.mock(Network.class);
         Mockito.when(fileExporter.saveNetworkInArtifact(any(), any(), any(), any(), any())).thenReturn("filepath");
-        //When
+
         final List<String> constraints = service.generateHighAndLowVoltageConstraints(result, crac, network, OffsetDateTime.now(), ProcessType.IDCC);
-        //Then
+
         assertEquals(2, constraints.size());
         assertEquals("Low Voltage constraint reached - biggest violation on node \"VL1\" - Minimum voltage of 0.000000 kV for a limit of 100.000000 kV", constraints.get(0));
         assertEquals("High voltage constraint reached - biggest violation on node \"VL1\" - Maximum voltage of 600.000000 kV for a limit of 500.000000 kV", constraints.get(1));
@@ -179,8 +179,8 @@ class VoltageCheckServiceTest {
 
     @Test
     void checkNoLogWhenHighAndLowVoltageConstraintsInBounds() {
-        //Given
-        RaoResultWithVoltageMonitoring result = Mockito.mock(RaoResultWithVoltageMonitoring.class);
+
+        RaoResult result = Mockito.mock(RaoResult.class);
         VoltageCnec vc = Mockito.mock(VoltageCnec.class);
         Crac crac = Mockito.mock(Crac.class);
         Set<VoltageCnec> constrainedElements = Set.of(vc);
@@ -195,14 +195,14 @@ class VoltageCheckServiceTest {
         Mockito.when(result.getMinVoltage(any(), any(), any())).thenReturn(200d);
         Mockito.when(vc.getLowerBound(Unit.KILOVOLT)).thenReturn(Optional.of(100d));
         Network network = Mockito.mock(Network.class);
-        //Expect
+
         assertTrue(service.generateHighAndLowVoltageConstraints(result, crac, network, OffsetDateTime.now(), ProcessType.IDCC).isEmpty());
     }
 
     @Test
     void checkNoLogWhenHighAndLowVoltageConstraintsEqualToBounds() {
-        //Given
-        RaoResultWithVoltageMonitoring result = Mockito.mock(RaoResultWithVoltageMonitoring.class);
+
+        RaoResult result = Mockito.mock(RaoResult.class);
         VoltageCnec vc = Mockito.mock(VoltageCnec.class);
         State state = Mockito.mock(State.class);
         Mockito.when(vc.getState()).thenReturn(state);
@@ -217,7 +217,7 @@ class VoltageCheckServiceTest {
         Mockito.when(result.getMinVoltage(any(), any(), any())).thenReturn(100d);
         Mockito.when(vc.getLowerBound(Unit.KILOVOLT)).thenReturn(Optional.of(100d));
         Network network = Mockito.mock(Network.class);
-        //Expect
+
         assertTrue(service.generateHighAndLowVoltageConstraints(result, crac, network, OffsetDateTime.now(), ProcessType.IDCC).isEmpty());
     }
 }

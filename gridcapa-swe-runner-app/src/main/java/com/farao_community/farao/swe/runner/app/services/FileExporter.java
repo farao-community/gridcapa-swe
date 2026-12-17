@@ -23,7 +23,7 @@ import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
@@ -108,7 +108,7 @@ public class FileExporter {
         return minioAdapter.generatePreSignedUrl(cracPath);
     }
 
-    public String saveVoltageMonitoringResultInJsonZip(RaoResultWithVoltageMonitoring result,
+    public String saveVoltageMonitoringResultInJsonZip(RaoResult result,
                                                        String targetName,
                                                        OffsetDateTime processTargetDateTime,
                                                        ProcessType processType,
@@ -131,7 +131,7 @@ public class FileExporter {
         return minioAdapter.generatePreSignedUrl(voltageResultPath);
     }
 
-    private Object getVoltageMonitoringResult(RaoResultWithVoltageMonitoring result, Crac crac) {
+    private Object getVoltageMonitoringResult(RaoResult result, Crac crac) {
         return result != null ? voltageResultMapper.mapVoltageResult(result, crac) : new FailureVoltageCheckResult();
     }
 

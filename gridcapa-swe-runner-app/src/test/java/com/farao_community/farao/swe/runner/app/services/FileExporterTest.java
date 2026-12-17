@@ -16,7 +16,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.voltage.VoltageMonitoringResultTestUtils;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.impl.CracImpl;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,7 +74,7 @@ class FileExporterTest {
 
     @Test
     void saveVoltageMonitoringResultInJson() {
-        RaoResultWithVoltageMonitoring voltageResult = VoltageMonitoringResultTestUtils.getMonitoringResult();
+        RaoResult voltageResult = VoltageMonitoringResultTestUtils.getMonitoringResult();
         Crac crac = Mockito.mock(Crac.class);
         Mockito.when(crac.getVoltageCnecs()).thenReturn(Collections.emptySet());
         Mockito.when(minioAdapter.generatePreSignedUrl(Mockito.any())).thenReturn("voltageResult");

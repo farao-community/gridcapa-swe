@@ -15,6 +15,7 @@ import com.powsybl.iidm.network.VariantManager;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openloadflow.OpenLoadFlowParameters;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Identifiable;
@@ -27,25 +28,25 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
-import com.powsybl.openrao.searchtreerao.castor.algorithm.PostPerimeterSensitivityAnalysis;
-import com.powsybl.openrao.searchtreerao.castor.algorithm.PrePerimeterSensitivityAnalysis;
-import com.powsybl.openrao.searchtreerao.castor.algorithm.StateTree;
-import com.powsybl.openrao.searchtreerao.commons.RaoUtil;
-import com.powsybl.openrao.searchtreerao.commons.ToolProvider;
-import com.powsybl.openrao.searchtreerao.result.api.OptimizationResult;
-import com.powsybl.openrao.searchtreerao.result.api.PrePerimeterResult;
-import com.powsybl.openrao.searchtreerao.result.impl.NetworkActionsResultImpl;
-import com.powsybl.openrao.searchtreerao.result.impl.OptimizationResultImpl;
-import com.powsybl.openrao.searchtreerao.result.impl.PostPerimeterResult;
-import com.powsybl.openrao.searchtreerao.result.impl.PreventiveAndCurativesRaoResultImpl;
-import com.powsybl.openrao.searchtreerao.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.algorithms.PostPerimeterSensitivityAnalysis;
+import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
+import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
+import com.powsybl.openrao.raoimpl.commons.ToolProvider;
+import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
+import com.powsybl.openrao.raoimpl.result.api.OptimizationResult;
+import com.powsybl.openrao.raoimpl.result.api.PrePerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.OptimizationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
+import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
-import com.powsybl.openrao.searchtreerao.networkpool.AbstractNetworkPool;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,6 +59,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static com.farao_community.farao.pstregulation.OpenRaoUtil.addAppliedRemedialActions;
 import static com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters.getAvailableCPUs;
 import static java.util.function.Predicate.not;
 
@@ -116,7 +118,8 @@ public final class PstRegulation {
 
         network.getVariantManager().setWorkingVariant(PST_REGULATION_VARIANT);
         preventiveRegulationResult.ifPresent(regulationResult -> {
-            regulationResult.regulatedTapByPst().forEach((pstRangeAction, tap) -> pstRangeAction.apply(network, pstRangeAction.convertTapToAngle(tap)));
+            regulationResult.regulatedTapByPst().forEach((pstRangeAction, tap) ->
+                    pstRangeAction.apply(network, pstRangeAction.convertTapToAngle(tap)));
         });
 
         // 3. Curative PST regulation
@@ -420,8 +423,8 @@ public final class PstRegulation {
                                                            final Logger businessLogger) {
         getRegulationSummary(initialTapByPst, regulatedTapByPst).ifPresent(
                 regulationSummary -> businessLogger.info("FlowCNEC '{}' of the base case is overloaded and is the most limiting element, PST regulation has been triggered: {}",
-                                                         mostLimitingElement.getId(),
-                                                         regulationSummary
+                        mostLimitingElement.getId(),
+                        regulationSummary
                 )
         );
     }
@@ -433,9 +436,9 @@ public final class PstRegulation {
                                                                       final Logger businessLogger) {
         getRegulationSummary(initialTapByPst, regulatedTapByPst).ifPresent(
                 regulationSummary -> businessLogger.info("FlowCNEC '{}' of contingency scenario '{}' is overloaded and is the most limiting element, PST regulation has been triggered: {}",
-                                                         mostLimitingElement.getId(),
-                                                         contingency.getName().orElse(contingency.getId()),
-                                                         regulationSummary
+                        mostLimitingElement.getId(),
+                        contingency.getName().orElse(contingency.getId()),
+                        regulationSummary
                 )
         );
     }
@@ -477,9 +480,9 @@ public final class PstRegulation {
         final ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(
                 RaoInput.build(network, crac).build(), raoParameters
         );
+        RaoInterrupter raoInterrupter = new RaoInterrupter(() -> false); // no need to early stop the rao
         final PrePerimeterSensitivityAnalysis initialPrePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
-                crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true
-        );
+                crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter);
         initialPrePerimeterSensitivityAnalysis.setComputationManager(LoadFlowUtil.getMdcCompliantComputationManager());
         final PrePerimeterResult initialFlowResult = initialPrePerimeterSensitivityAnalysis.runInitialSensitivityAnalysis(network, ReportNode.NO_OP);
 
@@ -513,13 +516,11 @@ public final class PstRegulation {
                 )),
                 preventiveRangeActionActivationResult
         );
-
-        final PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true);
+        final PostPerimeterSensitivityAnalysis postPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter);
         postPerimeterSensitivityAnalysis.setComputationManager(LoadFlowUtil.getMdcCompliantComputationManager());
         final PostPerimeterResult preventivePostPerimeterResult =
                 postPerimeterSensitivityAnalysis
                         .runBasedOnInitialPreviousAndOptimizationResults(network, initialFlowResult, preventivePrePerimeterResult, Set.of(), preventiveResult, new AppliedRemedialActions(), ReportNode.NO_OP);
-
         final Map<State, PostPerimeterResult> postRegulationPostContingencyResults = new HashMap<>();
 
         final List<Instant> postOutageInstants = crac.getSortedInstants().stream()
@@ -559,7 +560,7 @@ public final class PstRegulation {
                     }
 
                     final PrePerimeterSensitivityAnalysis statePrePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
-                            crac, crac.getFlowCnecs(state), crac.getRangeActions(), raoParameters, toolProvider, true
+                            crac, crac.getFlowCnecs(state), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter
                     );
                     statePrePerimeterSensitivityAnalysis.setComputationManager(LoadFlowUtil.getMdcCompliantComputationManager());
 
@@ -579,7 +580,7 @@ public final class PstRegulation {
                             .filter(cnec -> cnec.getState().getContingency().orElseThrow().equals(contingency))
                             .collect(Collectors.toSet());
 
-                    final PostPerimeterSensitivityAnalysis statePostPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statePostPerimeterFlowCnecs, crac.getRangeActions(), raoParameters, toolProvider, true);
+                    final PostPerimeterSensitivityAnalysis statePostPerimeterSensitivityAnalysis = new PostPerimeterSensitivityAnalysis(crac, statePostPerimeterFlowCnecs, crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter);
                     statePostPerimeterSensitivityAnalysis.setComputationManager(LoadFlowUtil.getMdcCompliantComputationManager());
                     final PostPerimeterResult statePostPerimeterResult =
                             statePostPerimeterSensitivityAnalysis
@@ -591,20 +592,35 @@ public final class PstRegulation {
             }
         }
 
-        final StateTree stateTree = new StateTree(crac, ReportNode.NO_OP);
-        final PreventiveAndCurativesRaoResultImpl postRegulationRaoResult = new PreventiveAndCurativesRaoResultImpl(
-                stateTree,
-                initialFlowResult,
-                preventivePostPerimeterResult,
-                postRegulationPostContingencyResults,
+        Map<PstRangeAction, Integer> regulatedTapByPreventivePst = new HashMap<>();
+        AppliedRemedialActions appliedRemedialAction = new AppliedRemedialActions();
+        for (PstRegulationResult pstRegulationResult : pstRegulationResults) {
+            Contingency contingency = pstRegulationResult.contingency();
+            Instant instant = crac.getLastInstant();
+            State state = contingency != null ? crac.getState(contingency, instant) : crac.getPreventiveState();
+            Map<PstRangeAction, Integer> regulatedTapByPst = pstRegulationResult.regulatedTapByPst();
+            if (state.isPreventive()) {
+                regulatedTapByPreventivePst.putAll(regulatedTapByPst);
+            } else {
+                regulatedTapByPst.forEach((pstRangeAction, tapPosition) -> appliedRemedialAction.addAppliedRangeAction(
+                        state, pstRangeAction, pstRangeAction.convertTapToAngle(tapPosition)));
+            }
+        }
+        EnumMap<PhysicalParameter, Boolean> additionalSecurityStatuses =
+                new EnumMap<>(Map.of(PhysicalParameter.VOLTAGE, raoResult.isSecure(PhysicalParameter.VOLTAGE)));
+
+        final RaoResult postRegulationRaoResult = addAppliedRemedialActions(raoResult,
                 crac,
+                network,
+                regulatedTapByPreventivePst,
+                appliedRemedialAction,
+                additionalSecurityStatuses,
                 raoParameters,
-                ReportNode.NO_OP
-        );
+                ReportNode.NO_OP);
+
         final String executionDetails = String.format("%s %s", raoResult.getExecutionDetails(), "and went through PST regulation");
         postRegulationRaoResult.setExecutionDetails(executionDetails);
 
-        // post-process variants
         resetNetworkVariant(network, initialVariant, otherVariants);
 
         return postRegulationRaoResult;
@@ -614,4 +630,5 @@ public final class PstRegulation {
                                   Crac crac) {
         return contingency == null ? crac.getPreventiveState() : crac.getState(contingency, crac.getLastInstant());
     }
+
 }
