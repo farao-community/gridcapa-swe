@@ -146,6 +146,7 @@ class PstRegulationTest {
         Instant preventiveInstant = crac.getPreventiveInstant();
         Instant curativeInstant = crac.getLastInstant();
         State preventiveState = crac.getPreventiveState();
+        State curativeState = crac.getState("Contingency BE1 FR1 3", crac.getLastInstant());
         PstRangeAction pstRangeAction = crac.getPstRangeAction("pstBeFr2");
         FlowCnec preventiveCnecOnLine = crac.getFlowCnec("cnecBeFr1Preventive");
         FlowCnec preventiveCnecOnPst = crac.getFlowCnec("cnecBeFr2Preventive");
@@ -175,6 +176,7 @@ class PstRegulationTest {
         assertEquals(74.69, raoResultWithRegulation.getMargin(preventiveInstant, preventiveCnecOnPst, Unit.AMPERE), 1e-2);
 
         // check that preventive regulated tap is propagated to curative
+        assertEquals(2, raoResultWithRegulation.getOptimizedTapOnState(curativeState, pstRangeAction));
         assertEquals(314.16, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnLine, Unit.AMPERE), 1e-2);
         assertEquals(928.22, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnPst, Unit.AMPERE), 1e-2);
     }

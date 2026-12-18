@@ -27,9 +27,9 @@ import com.farao_community.farao.swe.runner.app.domain.SweDichotomyValidationDat
 import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.services.FileExporter;
 import com.farao_community.farao.swe.runner.app.services.FileImporter;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlow;
-import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
@@ -70,7 +70,6 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
                         final SweData sweData,
                         final DichotomyDirection direction,
                         final boolean runAngleCheck,
-                        final LoadFlowParameters loadFlowParameters,
                         final Logger businessLogger,
                         final SweTaskParameters sweTaskParameters,
                         final PstConfiguration pstConfiguration) {
@@ -119,7 +118,7 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
                     fileImporter.importCracFromJson(raoResponse.getCracFileUrl(), network)
             );
 
-            RaoParameters raoParameters = fileExporter.getSweRaoParameters(sweTaskParameters);
+            final RaoParameters raoParameters = RaoParameters.load(ReportNode.NO_OP);
             if (this.runAngleCheck && isPortugalInDirection() && raoResult.isSecure(PhysicalParameter.FLOW)) {
                 return runAngleMonitoring(network, raoResult, raoParameters, raoResponse);
             } else if (!isPortugalInDirection()) {

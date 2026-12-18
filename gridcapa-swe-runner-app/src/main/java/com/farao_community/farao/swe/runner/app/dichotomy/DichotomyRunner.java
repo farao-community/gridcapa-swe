@@ -87,7 +87,7 @@ public class DichotomyRunner {
             .withIndexStrategy(HALF_INDEX_STRATEGY_CONFIGURATION)
             .withInterruptionStrategy(interruptionService)
             .withNetworkShifter(networkShifterProvider.get(sweData, direction, loadFlowParameters, parameters.runGlskChecksBeforeLoadFlow()))
-            .withNetworkValidator(getNetworkValidator(sweData, direction, parameters.runAngleCheck(), loadFlowParameters, sweTaskParameters))
+            .withNetworkValidator(getNetworkValidator(sweData, direction, parameters.runAngleCheck(), sweTaskParameters))
             .withRunId(sweData.getId())
             .build();
     }
@@ -95,10 +95,9 @@ public class DichotomyRunner {
     private NetworkValidator<SweDichotomyValidationData> getNetworkValidator(final SweData sweData,
                                                                              final DichotomyDirection direction,
                                                                              final boolean runAngleCheck,
-                                                                             final LoadFlowParameters loadFlowParameters,
                                                                              final SweTaskParameters sweTaskParameters) {
         return new RaoValidator(
-            fileExporter, fileImporter, raoRunnerClient, sweData, direction, runAngleCheck, loadFlowParameters, businessLogger, sweTaskParameters, pstConfiguration
+            fileExporter, fileImporter, raoRunnerClient, sweData, direction, runAngleCheck, businessLogger, sweTaskParameters, pstConfiguration
         );
     }
 

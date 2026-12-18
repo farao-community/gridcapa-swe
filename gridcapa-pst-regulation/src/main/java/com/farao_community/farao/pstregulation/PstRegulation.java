@@ -422,7 +422,8 @@ public final class PstRegulation {
                                                            final FlowCnec mostLimitingElement,
                                                            final Logger businessLogger) {
         getRegulationSummary(initialTapByPst, regulatedTapByPst).ifPresent(
-                regulationSummary -> businessLogger.info("FlowCNEC '{}' of the base case is overloaded and is the most limiting element, PST regulation has been triggered: {}",
+                regulationSummary -> businessLogger.info(
+                        "FlowCNEC '{}' of the base case is overloaded and is the most limiting element, PST regulation has been triggered: {}",
                         mostLimitingElement.getId(),
                         regulationSummary
                 )
@@ -435,7 +436,8 @@ public final class PstRegulation {
                                                                       final FlowCnec mostLimitingElement,
                                                                       final Logger businessLogger) {
         getRegulationSummary(initialTapByPst, regulatedTapByPst).ifPresent(
-                regulationSummary -> businessLogger.info("FlowCNEC '{}' of contingency scenario '{}' is overloaded and is the most limiting element, PST regulation has been triggered: {}",
+                regulationSummary -> businessLogger.info(
+                        "FlowCNEC '{}' of contingency scenario '{}' is overloaded and is the most limiting element, PST regulation has been triggered: {}",
                         mostLimitingElement.getId(),
                         contingency.getName().orElse(contingency.getId()),
                         regulationSummary

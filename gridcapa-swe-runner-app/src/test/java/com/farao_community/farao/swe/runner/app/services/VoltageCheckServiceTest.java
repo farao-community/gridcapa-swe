@@ -41,8 +41,6 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * @author Marc Schwitzguébel {@literal <marc.schwitzguebel at rte-france.com>}
@@ -97,7 +95,7 @@ class VoltageCheckServiceTest {
 
     @Test
     void checkReturnsVoltageCheck() throws URISyntaxException {
-        DichotomyResult<SweDichotomyValidationData> dicho = mock(DichotomyResult.class);
+        DichotomyResult<SweDichotomyValidationData> dicho = Mockito.mock(DichotomyResult.class);
         DichotomyStepResult<SweDichotomyValidationData> step = Mockito.mock(DichotomyStepResult.class);
         SweDichotomyValidationData data = Mockito.mock(SweDichotomyValidationData.class);
         RaoSuccessResponse raoResponse = Mockito.mock(RaoSuccessResponse.class);
@@ -113,7 +111,7 @@ class VoltageCheckServiceTest {
         Mockito.when(step.getRaoResult()).thenReturn(raoResult);
         Mockito.when(data.getRaoResponse()).thenReturn(raoResponse);
         Mockito.when(raoResponse.getNetworkWithPraFileUrl()).thenReturn(getClass().getResource(TEST_URL).toURI().toString());
-        when(fileExporter.getSweRaoParameters(sweTaskParameters)).thenReturn(mock(RaoParameters.class));
+        Mockito.when(fileExporter.getSweRaoParameters(sweTaskParameters)).thenReturn(Mockito.mock(RaoParameters.class));
         Optional<RaoResult> result = service.runVoltageCheck(sweData, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
         assertTrue(result.isPresent());
     }

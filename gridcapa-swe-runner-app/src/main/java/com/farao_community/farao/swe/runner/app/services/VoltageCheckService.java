@@ -16,6 +16,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweDichotomyValidationDat
 import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.utils.FaillingNetworkExportUtils;
 import com.farao_community.farao.swe.runner.app.utils.UrlValidationService;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlow;
 import com.powsybl.openrao.commons.Unit;
@@ -79,9 +80,10 @@ public class VoltageCheckService {
             final Crac crac = sweData.getCracFrEs().getCrac();
             final Network network = getNetworkWithPra(dichotomyResult);
             final MonitoringInput input = MonitoringInput.buildWithVoltage(network, crac, dichotomyResult.getHighestValidStep().getRaoResult()).build();
-            RaoParameters raoParameters = fileExporter.getSweRaoParameters(sweTaskParameters);
-            final RaoResult result = VoltageMonitoring.runAndUpdateRaoResult(LoadFlow.find().getName(), raoParameters,
-                            4, input, false);
+            final RaoParameters raoParameters = RaoParameters.load(ReportNode.NO_OP);
+            final RaoResult result = VoltageMonitoring.runAndUpdateRaoResult(
+                    LoadFlow.find().getName(), raoParameters, 4, input, false
+            );
 
             generateHighAndLowVoltageConstraints(result, crac, network, sweData.getTimestamp(), sweData.getProcessType()).forEach(businessLogger::warn);
             return Optional.of(result);
