@@ -130,8 +130,7 @@ class PstRegulationTest {
 
         // second run with regulation: regulation shifts PST's tap to position 7 to remove the overload but worsens min margin
         final RaoResult raoResultWithRegulation = PstRegulation.regulatePsts(network, crac, raoResult, raoParameters, Map.of("BBE1AA1  FFR1AA1  2", "BBE1AA1  FFR1AA1  2"), LOGGER);
-        // FIXME : correct tests / Need Open-Rao to implement getCost for PSTRegulation
-//        assertEquals(1382.77, raoResultWithRegulation.getCost(crac.getLastInstant()), 1e-2);
+        assertEquals(1382.77, raoResultWithRegulation.getCost(crac.getLastInstant()), 1e-2);
         assertEquals(7, raoResultWithRegulation.getOptimizedTapOnState(curativeState, pstRangeAction));
         assertEquals(-1382.77, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnLine, Unit.AMPERE), 1e-2);
         assertEquals(15.49, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnPst, Unit.AMPERE), 1e-2);
@@ -147,7 +146,6 @@ class PstRegulationTest {
         Instant preventiveInstant = crac.getPreventiveInstant();
         Instant curativeInstant = crac.getLastInstant();
         State preventiveState = crac.getPreventiveState();
-        State curativeState = crac.getState("Contingency BE1 FR1 3", crac.getLastInstant());
         PstRangeAction pstRangeAction = crac.getPstRangeAction("pstBeFr2");
         FlowCnec preventiveCnecOnLine = crac.getFlowCnec("cnecBeFr1Preventive");
         FlowCnec preventiveCnecOnPst = crac.getFlowCnec("cnecBeFr2Preventive");
@@ -170,10 +168,9 @@ class PstRegulationTest {
         // run PST regulation -> PST will be pushed up to tap position 2
         final RaoResult raoResultWithRegulation = PstRegulation.regulatePsts(network, crac, raoResult, raoParameters, Map.of("BBE1AA1  FFR1AA1  2", "BBE1AA1  FFR1AA1  2"), LOGGER);
 
-        // FIXME : correct tests / Need Open-Rao to implement getCost for PSTRegulation
-//        assertEquals(79.38, raoResultWithRegulation.getCost(crac.getLastInstant()), 1e-2);
+        assertEquals(79.38, raoResultWithRegulation.getCost(crac.getLastInstant()), 1e-2);
 
-//        assertEquals(2, raoResultWithRegulation.getOptimizedTapOnState(preventiveState, pstRangeAction));
+        assertEquals(2, raoResultWithRegulation.getOptimizedTapOnState(preventiveState, pstRangeAction));
         assertEquals(-79.38, raoResultWithRegulation.getMargin(preventiveInstant, preventiveCnecOnLine, Unit.AMPERE), 1e-2);
         assertEquals(74.69, raoResultWithRegulation.getMargin(preventiveInstant, preventiveCnecOnPst, Unit.AMPERE), 1e-2);
 
@@ -222,22 +219,21 @@ class PstRegulationTest {
                         "BBE1AA1  FFR1AA1  4", "BBE1AA1  FFR1AA1  4"),
                 LOGGER);
 
-        // FIXME : correct tests / Need Open-Rao to implement getCost for PSTRegulation
-//        assertEquals(79.38, raoResultWithRegulation.getCost(crac.getLastInstant()), 1e-2);
-//
-//        assertEquals(2, raoResultWithRegulation.getOptimizedTapOnState(preventiveState, pst2RangeAction));
-//        assertEquals(-79.38, raoResultWithRegulation.getMargin(preventiveInstant, preventiveCnecOnLine, Unit.AMPERE), 1e-2);
-//        assertEquals(74.69, raoResultWithRegulation.getMargin(preventiveInstant, preventiveCnecOnPst2, Unit.AMPERE), 1e-2);
-//
-////         check that the margin on the PST4 FlowCNEC is now negative, which requires curative regulation
-//        assertEquals(-35.83, raoResultWithRegulation.getMargin(preventiveInstant, curativeCnecOnPst4, Unit.AMPERE), 1e-2);
-//
-//        // check that preventive regulated tap is propagated to curative and that curative PST is regulated to tap position 1
-////        assertEquals(2, raoResultWithRegulation.getOptimizedTapOnState(curativeState, pst2RangeAction));
-//        assertEquals(1, raoResultWithRegulation.getOptimizedTapOnState(curativeState, pst4RangeAction));
-//        assertEquals(261.82, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnLine, Unit.AMPERE), 1e-2);
-//        assertEquals(875.88, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnPst2, Unit.AMPERE), 1e-2);
-//        assertEquals(68.85, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnPst4, Unit.AMPERE), 1e-2);
+        assertEquals(79.38, raoResultWithRegulation.getCost(crac.getLastInstant()), 1e-2);
+
+        assertEquals(2, raoResultWithRegulation.getOptimizedTapOnState(preventiveState, pst2RangeAction));
+        assertEquals(-79.38, raoResultWithRegulation.getMargin(preventiveInstant, preventiveCnecOnLine, Unit.AMPERE), 1e-2);
+        assertEquals(74.69, raoResultWithRegulation.getMargin(preventiveInstant, preventiveCnecOnPst2, Unit.AMPERE), 1e-2);
+
+        // check that the margin on the PST4 FlowCNEC is now negative, which requires curative regulation
+        assertEquals(-35.83, raoResultWithRegulation.getMargin(preventiveInstant, curativeCnecOnPst4, Unit.AMPERE), 1e-2);
+
+        // check that preventive regulated tap is propagated to curative and that curative PST is regulated to tap position 1
+        assertEquals(2, raoResultWithRegulation.getOptimizedTapOnState(curativeState, pst2RangeAction));
+        assertEquals(1, raoResultWithRegulation.getOptimizedTapOnState(curativeState, pst4RangeAction));
+        assertEquals(261.82, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnLine, Unit.AMPERE), 1e-2);
+        assertEquals(875.88, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnPst2, Unit.AMPERE), 1e-2);
+        assertEquals(68.85, raoResultWithRegulation.getMargin(curativeInstant, curativeCnecOnPst4, Unit.AMPERE), 1e-2);
     }
 
     // TODO: [note for future test] if PST4's PATL is set to 550 A instead of 500 A, regulation does not change the curative tap -> investigate investigate if deadband problem

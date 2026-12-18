@@ -15,7 +15,6 @@ import com.powsybl.iidm.network.VariantManager;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openloadflow.OpenLoadFlowParameters;
 import com.powsybl.openrao.commons.OpenRaoException;
-import com.powsybl.openrao.commons.PhysicalParameter;
 import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Identifiable;
@@ -25,12 +24,14 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.TerminationReason;
 import com.powsybl.openrao.raoapi.RaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoimpl.algorithms.PostPerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.algorithms.PrePerimeterSensitivityAnalysis;
 import com.powsybl.openrao.raoimpl.algorithms.RaoInterrupter;
+import com.powsybl.openrao.raoimpl.algorithms.StateTree;
 import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.openrao.raoimpl.commons.ToolProvider;
 import com.powsybl.openrao.raoimpl.networkpool.AbstractNetworkPool;
@@ -40,13 +41,13 @@ import com.powsybl.openrao.raoimpl.result.impl.NetworkActionsResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.OptimizationResultImpl;
 import com.powsybl.openrao.raoimpl.result.impl.PostPerimeterResult;
 import com.powsybl.openrao.raoimpl.result.impl.RangeActionActivationResultImpl;
+import com.powsybl.openrao.raoimpl.result.impl.RaoResultGenerator;
 import com.powsybl.openrao.sensitivityanalysis.AppliedRemedialActions;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -59,7 +60,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import static com.farao_community.farao.pstregulation.OpenRaoUtil.addAppliedRemedialActions;
 import static com.powsybl.openrao.raoapi.parameters.extensions.MultithreadingParameters.getAvailableCPUs;
 import static java.util.function.Predicate.not;
 
@@ -592,34 +592,18 @@ public final class PstRegulation {
             }
         }
 
-        Map<PstRangeAction, Integer> regulatedTapByPreventivePst = new HashMap<>();
-        AppliedRemedialActions appliedRemedialAction = new AppliedRemedialActions();
-        for (PstRegulationResult pstRegulationResult : pstRegulationResults) {
-            Contingency contingency = pstRegulationResult.contingency();
-            Instant instant = crac.getLastInstant();
-            State state = contingency != null ? crac.getState(contingency, instant) : crac.getPreventiveState();
-            Map<PstRangeAction, Integer> regulatedTapByPst = pstRegulationResult.regulatedTapByPst();
-            if (state.isPreventive()) {
-                regulatedTapByPreventivePst.putAll(regulatedTapByPst);
-            } else {
-                regulatedTapByPst.forEach((pstRangeAction, tapPosition) -> appliedRemedialAction.addAppliedRangeAction(
-                        state, pstRangeAction, pstRangeAction.convertTapToAngle(tapPosition)));
-            }
-        }
-        EnumMap<PhysicalParameter, Boolean> additionalSecurityStatuses =
-                new EnumMap<>(Map.of(PhysicalParameter.VOLTAGE, raoResult.isSecure(PhysicalParameter.VOLTAGE)));
-
-        final RaoResult postRegulationRaoResult = addAppliedRemedialActions(raoResult,
-                crac,
-                network,
-                regulatedTapByPreventivePst,
-                appliedRemedialAction,
-                additionalSecurityStatuses,
-                raoParameters,
-                ReportNode.NO_OP);
-
         final String executionDetails = String.format("%s %s", raoResult.getExecutionDetails(), "and went through PST regulation");
-        postRegulationRaoResult.setExecutionDetails(executionDetails);
+        final StateTree stateTree = new StateTree(crac, ReportNode.NO_OP);
+        final RaoResult postRegulationRaoResult = RaoResultGenerator.preventiveAndCurative(
+                crac,
+                TerminationReason.FINISHED,
+                executionDetails,
+                initialFlowResult,
+                preventivePostPerimeterResult,
+                postRegulationPostContingencyResults,
+                raoParameters,
+                stateTree,
+                ReportNode.NO_OP);
 
         resetNetworkVariant(network, initialVariant, otherVariants);
 
