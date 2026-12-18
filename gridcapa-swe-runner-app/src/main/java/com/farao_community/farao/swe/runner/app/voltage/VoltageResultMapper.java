@@ -8,14 +8,14 @@ package com.farao_community.farao.swe.runner.app.voltage;
 
 import com.farao_community.farao.swe.runner.app.voltage.json.VoltageCheckConstraintElement;
 import com.farao_community.farao.swe.runner.app.voltage.json.VoltageCheckResult;
+import com.powsybl.openrao.commons.PhysicalParameter;
+import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-
-import com.powsybl.openrao.commons.Unit;
 
 /**
  * @author Marc Schwitzguébel {@literal <marc.schwitzguebel at rte-france.com>}
@@ -23,7 +23,7 @@ import com.powsybl.openrao.commons.Unit;
 @Component
 public class VoltageResultMapper {
 
-    public VoltageCheckResult mapVoltageResult(final RaoResultWithVoltageMonitoring voltageMonitoringResult,
+    public VoltageCheckResult mapVoltageResult(final RaoResult voltageMonitoringResult,
                                                final Crac crac) {
         final List<VoltageCheckConstraintElement> constraintElements = crac.getVoltageCnecs()
                 .stream()
@@ -42,6 +42,6 @@ public class VoltageResultMapper {
                             voltageCnec.getUpperBound(Unit.KILOVOLT).orElse(null));
                 })
                 .toList();
-        return new VoltageCheckResult(voltageMonitoringResult.getSecurityStatus(), constraintElements);
+        return new VoltageCheckResult(voltageMonitoringResult.isSecure(PhysicalParameter.VOLTAGE), constraintElements);
     }
 }

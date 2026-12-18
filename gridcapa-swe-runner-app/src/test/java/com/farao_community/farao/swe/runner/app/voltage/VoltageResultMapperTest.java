@@ -8,14 +8,15 @@ package com.farao_community.farao.swe.runner.app.voltage;
 
 import com.farao_community.farao.swe.runner.app.voltage.json.VoltageCheckResult;
 import com.powsybl.contingency.Contingency;
+import com.powsybl.openrao.commons.PhysicalParameter;
+import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.openrao.data.crac.api.State;
-import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.VoltageCnec;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -35,10 +36,9 @@ import static com.farao_community.farao.swe.runner.app.voltage.VoltageMonitoring
 import static com.farao_community.farao.swe.runner.app.voltage.VoltageMonitoringResultTestUtils.EXPECTED_UPPER_1;
 import static com.farao_community.farao.swe.runner.app.voltage.VoltageMonitoringResultTestUtils.NETWORK_1_ID;
 import static com.farao_community.farao.swe.runner.app.voltage.VoltageMonitoringResultTestUtils.NETWORK_2_ID;
-
-import com.powsybl.openrao.commons.Unit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 /**
@@ -53,19 +53,19 @@ class VoltageResultMapperTest {
 
     @BeforeAll
     static void getVoltageMonitoringResult() {
-        final RaoResultWithVoltageMonitoring voltageMonitoringResult = getMonitoringResult();
+        final RaoResult voltageMonitoringResult = getMonitoringResult();
         final Crac crac = Mockito.mock(Crac.class);
         Mockito.when(crac.getVoltageCnecs()).thenReturn(VOLTAGE_CNEC_SET);
         result = mapper.mapVoltageResult(voltageMonitoringResult, crac);
     }
 
-    private static RaoResultWithVoltageMonitoring getMonitoringResult() {
+    private static RaoResult getMonitoringResult() {
         when(PREVENTIVE_INSTANT.isPreventive()).thenReturn(true);
         when(PREVENTIVE_INSTANT.getKind()).thenReturn(InstantKind.PREVENTIVE);
         when(CURATIVE_INSTANT.isPreventive()).thenReturn(false);
         when(CURATIVE_INSTANT.isCurative()).thenReturn(true);
         when(CURATIVE_INSTANT.getKind()).thenReturn(InstantKind.CURATIVE);
-        RaoResultWithVoltageMonitoring voltageMonitoringResult = Mockito.mock(RaoResultWithVoltageMonitoring.class);
+        RaoResult voltageMonitoringResult = Mockito.mock(RaoResult.class);
         when(voltageMonitoringResult.getComputationStatus()).thenReturn(ComputationStatus.DEFAULT);
         // Preventive constraints are not yet supported by Open Rao
         VoltageCnec voltageCnec1 = Mockito.mock(VoltageCnec.class);
@@ -75,7 +75,7 @@ class VoltageResultMapperTest {
         when(voltageCnec1.getNetworkElementId()).thenReturn(NETWORK_1_ID);
         when(voltageCnec1.getUpperBound(Unit.KILOVOLT)).thenReturn(Optional.of(EXPECTED_UPPER_1));
         when(voltageCnec1.getLowerBound(Unit.KILOVOLT)).thenReturn(Optional.of(EXPECTED_LOWER_1));
-        //
+
         VoltageCnec voltageCnec2 = Mockito.mock(VoltageCnec.class);
         State state2 = Mockito.mock(State.class);
         when(state2.getInstant()).thenReturn(CURATIVE_INSTANT);
@@ -93,7 +93,7 @@ class VoltageResultMapperTest {
         when(voltageMonitoringResult.getMaxVoltage(CURATIVE_INSTANT, voltageCnec1, Unit.KILOVOLT)).thenReturn(EXPECTED_MAX_1);
         when(voltageMonitoringResult.getMinVoltage(CURATIVE_INSTANT, voltageCnec2, Unit.KILOVOLT)).thenReturn(EXPECTED_MIN_0);
         when(voltageMonitoringResult.getMaxVoltage(CURATIVE_INSTANT, voltageCnec2, Unit.KILOVOLT)).thenReturn(EXPECTED_MAX_0);
-        when(voltageMonitoringResult.getSecurityStatus()).thenReturn(Cnec.SecurityStatus.HIGH_CONSTRAINT);
+        when(voltageMonitoringResult.isSecure(PhysicalParameter.VOLTAGE)).thenReturn(true);
         // gather voltage cnecs as we will need to test their values
         VOLTAGE_CNEC_SET.add(voltageCnec1);
         VOLTAGE_CNEC_SET.add(voltageCnec2);
@@ -104,7 +104,7 @@ class VoltageResultMapperTest {
     void mapVoltageResultTestCheckListAndState() {
         assertNotNull(result);
         assertEquals(1, result.getConstraintElements().size());
-        assertEquals(Cnec.SecurityStatus.HIGH_CONSTRAINT, result.getStatus());
+        assertTrue(result.getStatus());
     }
 
     @Test

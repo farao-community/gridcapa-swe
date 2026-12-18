@@ -13,7 +13,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweDichotomyResult;
 import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.parallelization.ExecutionResult;
 import com.farao_community.farao.swe.runner.app.ttc_doc.TtcDocument;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import org.springframework.context.annotation.Import;
 import org.springframework.stereotype.Service;
 
@@ -56,7 +56,7 @@ public class OutputService {
 
     public void buildAndExportVoltageDoc(final DichotomyDirection direction,
                                          final SweData sweData,
-                                         final Optional<RaoResultWithVoltageMonitoring> voltageMonitoringResult,
+                                         final Optional<RaoResult> voltageMonitoringResult,
                                          final SweTaskParameters sweTaskParameters) {
         if (sweTaskParameters.isRunVoltageCheck() && (direction.equals(DichotomyDirection.ES_FR) || direction.equals(DichotomyDirection.FR_ES))) {
             final OffsetDateTime timestamp = sweData.getTimestamp();
@@ -64,7 +64,7 @@ public class OutputService {
             final OffsetDateTime localTime = OffsetDateTime.ofInstant(timestamp.toInstant(), ZoneId.of(processConfiguration.getZoneId()));
             final DateTimeFormatter df = DateTimeFormatter.ofPattern(VOLTAGE_DOC_NAME_REGEX);
             final String zipName = df.format(localTime).replace("[direction]", directionString);
-            final RaoResultWithVoltageMonitoring voltageRes = voltageMonitoringResult.orElse(null);
+            final RaoResult voltageRes = voltageMonitoringResult.orElse(null);
             fileExporter.saveVoltageMonitoringResultInJsonZip(voltageRes, zipName, timestamp, sweData.getProcessType(), "VOLTAGE_" + directionString, sweData.getCracFrEs().getCrac());
         }
     }

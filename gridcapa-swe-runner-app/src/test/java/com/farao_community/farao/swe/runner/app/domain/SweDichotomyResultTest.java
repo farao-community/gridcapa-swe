@@ -9,7 +9,7 @@ package com.farao_community.farao.swe.runner.app.domain;
 
 import com.farao_community.farao.dichotomy.api.results.DichotomyResult;
 import com.farao_community.farao.gridcapa_swe_commons.dichotomy.DichotomyDirection;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -29,12 +29,12 @@ class SweDichotomyResultTest {
 
     private DichotomyResult<SweDichotomyValidationData> dichotomyResult;
 
-    private static RaoResultWithVoltageMonitoring voltageMonitoringResult;
+    private static RaoResult voltageMonitoringResult;
 
     @BeforeEach
     void setup() {
         dichotomyResult = Mockito.mock(DichotomyResult.class);
-        voltageMonitoringResult = Mockito.mock(RaoResultWithVoltageMonitoring.class);
+        voltageMonitoringResult = Mockito.mock(RaoResult.class);
     }
 
     @Test

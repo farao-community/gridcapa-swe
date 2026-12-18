@@ -18,7 +18,7 @@ import com.farao_community.farao.swe.runner.app.parallelization.ExecutionResult;
 import com.farao_community.farao.swe.runner.app.voltage.VoltageMonitoringResultTestUtils;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.io.cim.craccreator.CimCracCreationContext;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -88,7 +88,7 @@ class OutputServiceTest {
         SweTaskParameters sweTaskParameters = Mockito.mock(SweTaskParameters.class);
         Mockito.when(sweTaskParameters.isRunVoltageCheck()).thenReturn(true);
         outputService.buildAndExportVoltageDoc(DichotomyDirection.ES_FR, sweData, Optional.of(VoltageMonitoringResultTestUtils.getMonitoringResult()), sweTaskParameters);
-        Mockito.verify(fileExporter, Mockito.times(1)).saveVoltageMonitoringResultInJsonZip(any(RaoResultWithVoltageMonitoring.class), Mockito.anyString(), any(OffsetDateTime.class), any(ProcessType.class), Mockito.anyString(), any());
+        Mockito.verify(fileExporter, Mockito.times(1)).saveVoltageMonitoringResultInJsonZip(any(RaoResult.class), Mockito.anyString(), any(OffsetDateTime.class), any(ProcessType.class), Mockito.anyString(), any());
     }
 
     @Test
@@ -116,7 +116,7 @@ class OutputServiceTest {
     }
 
     @NotNull
-    private static SweDichotomyResult getSweDichotomyResult(DichotomyDirection direction, Optional<RaoResultWithVoltageMonitoring> voltageMonitoringResult) {
+    private static SweDichotomyResult getSweDichotomyResult(DichotomyDirection direction, Optional<RaoResult> voltageMonitoringResult) {
         DichotomyResult<SweDichotomyValidationData> dichotomyResult1 = Mockito.mock(DichotomyResult.class);
         Mockito.when(dichotomyResult1.hasValidStep()).thenReturn(true);
         Mockito.when(dichotomyResult1.getHighestValidStepValue()).thenReturn(12345.90);
