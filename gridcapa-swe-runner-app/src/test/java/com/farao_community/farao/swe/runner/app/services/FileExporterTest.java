@@ -7,18 +7,16 @@
 
 package com.farao_community.farao.swe.runner.app.services;
 
-import com.farao_community.farao.gridcapa.task_manager.api.TaskParameterDto;
 import com.farao_community.farao.gridcapa_swe_commons.dichotomy.DichotomyDirection;
 import com.farao_community.farao.gridcapa_swe_commons.resource.ProcessType;
 import com.farao_community.farao.minio_adapter.starter.MinioAdapter;
 import com.farao_community.farao.swe.runner.app.domain.SweData;
-import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.voltage.VoltageMonitoringResultTestUtils;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.impl.CracImpl;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -32,7 +30,6 @@ import java.io.InputStream;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
 
@@ -59,9 +56,9 @@ class FileExporterTest {
 
     @Test
     void saveCracInJsonFormat() {
-        Crac crac = new CracImpl("id");
+        final Crac crac = new CracImpl("id");
         Mockito.when(minioAdapter.generatePreSignedUrl(Mockito.any())).thenReturn("cracUrl");
-        String cracUrl = fileExporter.saveCracInJsonFormat(crac, "test.json", dateTime, ProcessType.D2CC);
+        final String cracUrl = fileExporter.saveCracInJsonFormat(crac, "test.json", dateTime, ProcessType.D2CC);
         Mockito.verify(minioAdapter, Mockito.times(1)).uploadArtifactForTimestamp(
                 Mockito.anyString(),
                 Mockito.any(InputStream.class),
@@ -75,10 +72,10 @@ class FileExporterTest {
     @Test
     void saveVoltageMonitoringResultInJson() {
         RaoResult voltageResult = VoltageMonitoringResultTestUtils.getMonitoringResult();
-        Crac crac = Mockito.mock(Crac.class);
+        final Crac crac = Mockito.mock(Crac.class);
         Mockito.when(crac.getVoltageCnecs()).thenReturn(Collections.emptySet());
         Mockito.when(minioAdapter.generatePreSignedUrl(Mockito.any())).thenReturn("voltageResult");
-        String voltageUrl = fileExporter.saveVoltageMonitoringResultInJsonZip(voltageResult, "voltageResult.json", dateTime, ProcessType.D2CC, "Voltage_ESFR", crac);
+        final String voltageUrl = fileExporter.saveVoltageMonitoringResultInJsonZip(voltageResult, "voltageResult.json", dateTime, ProcessType.D2CC, "Voltage_ESFR", crac);
         Mockito.verify(minioAdapter, Mockito.times(1)).uploadOutputForTimestamp(
                 Mockito.anyString(),
                 Mockito.any(InputStream.class),
@@ -92,9 +89,9 @@ class FileExporterTest {
     @Test
     void saveFailureVoltageMonitoringResultInJson() {
         Mockito.when(minioAdapter.generatePreSignedUrl(Mockito.any())).thenReturn("voltageResult");
-        Crac crac = Mockito.mock(Crac.class);
+        final Crac crac = Mockito.mock(Crac.class);
         Mockito.when(crac.getVoltageCnecs()).thenReturn(Collections.emptySet());
-        String voltageUrl = fileExporter.saveVoltageMonitoringResultInJsonZip(null, "voltageResult.json", dateTime, ProcessType.D2CC, "Voltage_ESFR", crac);
+        final String voltageUrl = fileExporter.saveVoltageMonitoringResultInJsonZip(null, "voltageResult.json", dateTime, ProcessType.D2CC, "Voltage_ESFR", crac);
         Mockito.verify(minioAdapter, Mockito.times(1)).uploadOutputForTimestamp(
                 Mockito.anyString(),
                 Mockito.any(InputStream.class),
@@ -121,18 +118,11 @@ class FileExporterTest {
 
     @Test
     void saveRaoParametersTest() {
-        SweTaskParameters sweTaskParameters = new SweTaskParameters(List.of());
+        final RaoParameters raoParameters = new RaoParameters(ReportNode.NO_OP);
         Mockito.when(minioAdapter.generatePreSignedUrl(Mockito.any())).thenReturn("raoParametersUrl");
-        String raoParametersUrl = fileExporter.saveRaoParameters(OffsetDateTime.now(), ProcessType.D2CC, sweTaskParameters, DichotomyDirection.ES_FR);
+        final String raoParametersUrl = fileExporter.saveRaoParameters(raoParameters, OffsetDateTime.now(), ProcessType.D2CC, DichotomyDirection.ES_FR);
         Mockito.verify(minioAdapter, Mockito.times(1)).uploadArtifactForTimestamp(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
         assertEquals("raoParametersUrl", raoParametersUrl);
-    }
-
-    @Test
-    void sweRaoParametersTest() {
-        SweTaskParameters sweTaskParameters = new SweTaskParameters(List.of(new TaskParameterDto("DISABLE_SECOND_PREVENTIVE_RAO", "BOOLEAN", "true", "false")));
-        RaoParameters raoParameters = fileExporter.getSweRaoParameters(sweTaskParameters);
-        assertEquals(SecondPreventiveRaoParameters.ExecutionCondition.DISABLED, SecondPreventiveRaoParameters.getSecondPreventiveExecutionCondition(raoParameters));
     }
 
     @Test
@@ -143,19 +133,19 @@ class FileExporterTest {
 
     @Test
     void lastSecureCgmFileNameTest() {
-        String cgmFileName = fileExporter.getCgmZipFileName(OffsetDateTime.parse("2023-01-01T00:30Z"), DichotomyDirection.ES_FR, true);
+        final String cgmFileName = fileExporter.getCgmZipFileName(OffsetDateTime.parse("2023-01-01T00:30Z"), DichotomyDirection.ES_FR, true);
         assertEquals("20230101_0130_CGM_ESFR.zip", cgmFileName);
     }
 
     @Test
     void firstUnsecureCgmFileNameTest() {
-        String cgmFileName = fileExporter.getCgmZipFileName(OffsetDateTime.parse("2023-01-01T00:30Z"), DichotomyDirection.ES_FR, false);
+        final String cgmFileName = fileExporter.getCgmZipFileName(OffsetDateTime.parse("2023-01-01T00:30Z"), DichotomyDirection.ES_FR, false);
         assertEquals("20230101_0130_CGM_ESFR_FIRST_UNSECURE.zip", cgmFileName);
     }
 
     @Test
     void exportCgmesZipFileTest() throws IOException {
-        SweData sweData = Mockito.mock(SweData.class);
+        final SweData sweData = Mockito.mock(SweData.class);
         Mockito.when(sweData.getTimestamp()).thenReturn(dateTime);
         Mockito.when(minioAdapter.generatePreSignedUrl("2021/04/01/23_30/OUTPUTS/20210401_2330_CGM_PTES.zip")).thenReturn("SUCCESS");
         Map<String, ByteArrayOutputStream> inputFiles = new HashMap<>();

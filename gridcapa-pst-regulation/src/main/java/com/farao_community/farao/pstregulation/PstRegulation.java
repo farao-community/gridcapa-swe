@@ -482,7 +482,7 @@ public final class PstRegulation {
         final ToolProvider toolProvider = ToolProvider.buildFromRaoInputAndParameters(
                 RaoInput.build(network, crac).build(), raoParameters
         );
-        RaoInterrupter raoInterrupter = new RaoInterrupter(() -> false); // no need to early stop the rao
+        final RaoInterrupter raoInterrupter = new RaoInterrupter(() -> false); // no need to early stop the rao
         final PrePerimeterSensitivityAnalysis initialPrePerimeterSensitivityAnalysis = new PrePerimeterSensitivityAnalysis(
                 crac, crac.getFlowCnecs(), crac.getRangeActions(), raoParameters, toolProvider, true, raoInterrupter);
         initialPrePerimeterSensitivityAnalysis.setComputationManager(LoadFlowUtil.getMdcCompliantComputationManager());

@@ -18,6 +18,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.io.cim.craccreator.CimCracCreationContext;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,36 +52,39 @@ public class FilesService {
     private final NetworkService networkService;
     private final FileImporter fileImporter;
     private final FileExporter fileExporter;
+    private final RaoParametersService raoParametersService;
 
-    public FilesService(NetworkService networkImporter, FileImporter fileImporter, FileExporter fileExporter) {
+    public FilesService(NetworkService networkImporter, FileImporter fileImporter, FileExporter fileExporter, RaoParametersService raoParametersService) {
         this.networkService = networkImporter;
         this.fileImporter = fileImporter;
         this.fileExporter = fileExporter;
+        this.raoParametersService = raoParametersService;
     }
 
-    public SweData importFiles(SweRequest sweRequest, SweTaskParameters sweTaskParameters) {
-        OffsetDateTime targetProcessDateTime = sweRequest.getTargetProcessDateTime();
-        Network mergedNetwork = networkService.importMergedNetwork(sweRequest);
-        List<HvdcInformation> hvdcInformationList = networkService.getHvdcInformationFromNetwork(mergedNetwork);
+    public SweData importFiles(final SweRequest sweRequest, final SweTaskParameters sweTaskParameters) {
+        final OffsetDateTime targetProcessDateTime = sweRequest.getTargetProcessDateTime();
+        final Network mergedNetwork = networkService.importMergedNetwork(sweRequest);
+        final List<HvdcInformation> hvdcInformationList = networkService.getHvdcInformationFromNetwork(mergedNetwork);
         networkService.addHvdcAndPstToNetwork(mergedNetwork);
         fileExporter.saveMergedNetworkWithHvdc(mergedNetwork, targetProcessDateTime);
 
-        Network networkEsFr = networkService.loadNetworkFromMinio(targetProcessDateTime);
-        Network networkFrEs = networkService.loadNetworkFromMinio(targetProcessDateTime);
-        Network networkEsPt = networkService.loadNetworkFromMinio(targetProcessDateTime);
-        Network networkPtEs = networkService.loadNetworkFromMinio(targetProcessDateTime);
-        String cracCreationParamFrEs = sweRequest.getProcessType().equals(ProcessType.D2CC) ? CRAC_CIM_CRAC_CREATION_PARAMETERS_FR_ES_D2CC_JSON : CRAC_CIM_CRAC_CREATION_PARAMETERS_FR_ES_IDCC_JSON;
-        String cracCreationParamEsPt = sweRequest.getProcessType().equals(ProcessType.D2CC) ? CRAC_CIM_CRAC_CREATION_PARAMETERS_PT_ES_D2CC_JSON : CRAC_CIM_CRAC_CREATION_PARAMETERS_PT_ES_IDCC_JSON;
-        CimCracCreationContext cracCreationContextFrEs = fileImporter.importCracFromCimCracAndNetwork(sweRequest.getCrac(), targetProcessDateTime, networkEsFr, cracCreationParamFrEs, sweTaskParameters);
-        CimCracCreationContext cracCreationContextEsPt = fileImporter.importCracFromCimCracAndNetwork(sweRequest.getCrac(), targetProcessDateTime, networkEsPt, cracCreationParamEsPt, sweTaskParameters);
-        Crac cracFrEs = cracCreationContextFrEs.getCrac();
-        Crac cracEsPt = cracCreationContextEsPt.getCrac();
-        String jsonCracPathFrEs = fileExporter.saveCracInJsonFormat(cracFrEs, "cracFrEs.json", targetProcessDateTime, sweRequest.getProcessType());
-        String jsonCracPathEsPt = fileExporter.saveCracInJsonFormat(cracEsPt, "cracEsPt.json", targetProcessDateTime, sweRequest.getProcessType());
-        String raoParametersEsFrUrl = fileExporter.saveRaoParameters(targetProcessDateTime, sweRequest.getProcessType(), sweTaskParameters, DichotomyDirection.ES_FR);
-        String raoParametersEsPtUrl = fileExporter.saveRaoParameters(targetProcessDateTime, sweRequest.getProcessType(), sweTaskParameters, DichotomyDirection.ES_PT);
-        EnumMap<CgmesFileType, SweFileResource> mapCgmesInputFiles = fillMapCgmesInputFiles(sweRequest);
-        List<SweFileResource> boundariesFiles = List.of(sweRequest.getBoundaryEq(), sweRequest.getBoundaryTp());
+        final Network networkEsFr = networkService.loadNetworkFromMinio(targetProcessDateTime);
+        final Network networkFrEs = networkService.loadNetworkFromMinio(targetProcessDateTime);
+        final Network networkEsPt = networkService.loadNetworkFromMinio(targetProcessDateTime);
+        final Network networkPtEs = networkService.loadNetworkFromMinio(targetProcessDateTime);
+        final String cracCreationParamFrEs = sweRequest.getProcessType().equals(ProcessType.D2CC) ? CRAC_CIM_CRAC_CREATION_PARAMETERS_FR_ES_D2CC_JSON : CRAC_CIM_CRAC_CREATION_PARAMETERS_FR_ES_IDCC_JSON;
+        final String cracCreationParamEsPt = sweRequest.getProcessType().equals(ProcessType.D2CC) ? CRAC_CIM_CRAC_CREATION_PARAMETERS_PT_ES_D2CC_JSON : CRAC_CIM_CRAC_CREATION_PARAMETERS_PT_ES_IDCC_JSON;
+        final CimCracCreationContext cracCreationContextFrEs = fileImporter.importCracFromCimCracAndNetwork(sweRequest.getCrac(), targetProcessDateTime, networkEsFr, cracCreationParamFrEs, sweTaskParameters);
+        final CimCracCreationContext cracCreationContextEsPt = fileImporter.importCracFromCimCracAndNetwork(sweRequest.getCrac(), targetProcessDateTime, networkEsPt, cracCreationParamEsPt, sweTaskParameters);
+        final Crac cracFrEs = cracCreationContextFrEs.getCrac();
+        final Crac cracEsPt = cracCreationContextEsPt.getCrac();
+        final String jsonCracPathFrEs = fileExporter.saveCracInJsonFormat(cracFrEs, "cracFrEs.json", targetProcessDateTime, sweRequest.getProcessType());
+        final String jsonCracPathEsPt = fileExporter.saveCracInJsonFormat(cracEsPt, "cracEsPt.json", targetProcessDateTime, sweRequest.getProcessType());
+        final RaoParameters raoParameters = raoParametersService.createRaoParameters(sweTaskParameters);
+        final String raoParametersEsFrUrl = fileExporter.saveRaoParameters(raoParameters, targetProcessDateTime, sweRequest.getProcessType(), DichotomyDirection.ES_FR);
+        final String raoParametersEsPtUrl = fileExporter.saveRaoParameters(raoParameters, targetProcessDateTime, sweRequest.getProcessType(), DichotomyDirection.ES_PT);
+        final EnumMap<CgmesFileType, SweFileResource> mapCgmesInputFiles = fillMapCgmesInputFiles(sweRequest);
+        final List<SweFileResource> boundariesFiles = List.of(sweRequest.getBoundaryEq(), sweRequest.getBoundaryTp());
 
         return new SweData(sweRequest.getId(), sweRequest.getCurrentRunId(), sweRequest.getTargetProcessDateTime(),
                 sweRequest.getProcessType(), networkEsFr, networkFrEs, networkEsPt, networkPtEs, cracCreationContextFrEs,
@@ -88,8 +92,8 @@ public class FilesService {
                 raoParametersEsFrUrl, raoParametersEsPtUrl, hvdcInformationList, mapCgmesInputFiles, boundariesFiles);
     }
 
-    private EnumMap<CgmesFileType, SweFileResource> fillMapCgmesInputFiles(SweRequest sweRequest) {
-        EnumMap<CgmesFileType, SweFileResource> mapCgmesInputFiles = new EnumMap<>(CgmesFileType.class);
+    private EnumMap<CgmesFileType, SweFileResource> fillMapCgmesInputFiles(final SweRequest sweRequest) {
+        final EnumMap<CgmesFileType, SweFileResource> mapCgmesInputFiles = new EnumMap<>(CgmesFileType.class);
         mapCgmesInputFiles.put(CgmesFileType.CORESO_SV, sweRequest.getCoresoSv());
         mapCgmesInputFiles.put(CgmesFileType.RTE_SSH, sweRequest.getRteSsh());
         mapCgmesInputFiles.put(CgmesFileType.RTE_EQ, sweRequest.getRteEq());

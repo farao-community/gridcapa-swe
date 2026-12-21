@@ -27,7 +27,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweDichotomyValidationDat
 import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.services.FileExporter;
 import com.farao_community.farao.swe.runner.app.services.FileImporter;
-import com.powsybl.commons.report.ReportNode;
+import com.farao_community.farao.swe.runner.app.services.RaoParametersService;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlow;
 import com.powsybl.openrao.commons.PhysicalParameter;
@@ -54,6 +54,7 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
 
     private final FileExporter fileExporter;
     private final FileImporter fileImporter;
+    private final RaoParametersService raoParametersService;
     private final RaoRunnerClient raoRunnerClient;
     private final SweData sweData;
     private final DichotomyDirection direction;
@@ -66,6 +67,7 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
 
     public RaoValidator(final FileExporter fileExporter,
                         final FileImporter fileImporter,
+                        final RaoParametersService raoParametersService,
                         final RaoRunnerClient raoRunnerClient,
                         final SweData sweData,
                         final DichotomyDirection direction,
@@ -75,6 +77,7 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
                         final PstConfiguration pstConfiguration) {
         this.fileExporter = fileExporter;
         this.fileImporter = fileImporter;
+        this.raoParametersService = raoParametersService;
         this.raoRunnerClient = raoRunnerClient;
         this.sweData = sweData;
         this.direction = direction;
@@ -117,13 +120,12 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
                     raoResponse.getRaoResultFileUrl(),
                     fileImporter.importCracFromJson(raoResponse.getCracFileUrl(), network)
             );
-
-            final RaoParameters raoParameters = RaoParameters.load(ReportNode.NO_OP);
+            final RaoParameters raoParameters = raoParametersService.getSweRaoParameters(sweTaskParameters);
             if (this.runAngleCheck && isPortugalInDirection() && raoResult.isSecure(PhysicalParameter.FLOW)) {
                 return runAngleMonitoring(network, raoResult, raoParameters, raoResponse);
             } else if (!isPortugalInDirection()) {
                 final DichotomyStepResult<SweDichotomyValidationData> raoResultWithPstRegulation = runPstRegulation(
-                        network, scaledNetworkVariantId, raoResult, raoResponse
+                        network, scaledNetworkVariantId, raoResult, raoResponse, raoParameters
                 );
                 if (raoResultWithPstRegulation != null) {
                     return raoResultWithPstRegulation;
@@ -138,11 +140,13 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
     private DichotomyStepResult<SweDichotomyValidationData> runPstRegulation(final Network network,
                                                                              final String scaledNetworkVariantId,
                                                                              final RaoResult raoResult,
-                                                                             final RaoSuccessResponse raoResponse) {
+                                                                             final RaoSuccessResponse raoResponse,
+                                                                             final RaoParameters raoParameters) {
         try {
             final Crac crac = sweData.getCracFrEs().getCrac();
             network.getVariantManager().setWorkingVariant(scaledNetworkVariantId);
-            final RaoResult raoResultWithPstRegulation = PstRegulation.regulatePsts(network, crac, raoResult, fileExporter.getSweRaoParameters(sweTaskParameters), pstsToRegulate, businessLogger);
+            final RaoResult raoResultWithPstRegulation = PstRegulation.regulatePsts(network, crac, raoResult, raoParameters,
+                    pstsToRegulate, businessLogger);
             return DichotomyStepResult.fromNetworkValidationResult(raoResultWithPstRegulation, new SweDichotomyValidationData(raoResponse, SweDichotomyValidationData.AngleMonitoringStatus.NONE));
         } catch (final Exception e) {
             businessLogger.warn("PST Regulation failed", e);
@@ -157,11 +161,11 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
         final Crac crac = sweData.getCracEsPt().getCrac();
         final MonitoringInput input = MonitoringInput.buildWithAngle(network, crac, raoResult, fileImporter.importCimGlskDocument(sweData.getGlskUrl()).getZonalScalable(network, sweData.getTimestamp().toInstant())).build();
         final RaoResult raoResultWithAngleMonitoring = AngleMonitoring.runAndUpdateRaoResult(
-                        LoadFlow.find().getName(),
-                        raoParameters,
-                        LoadFlowUtil.getMdcCompliantComputationManager(),
-                        4,
-                        input);
+                LoadFlow.find().getName(),
+                raoParameters,
+                LoadFlowUtil.getMdcCompliantComputationManager(),
+                4,
+                input);
         if (ComputationStatus.FAILURE == raoResultWithAngleMonitoring.getComputationStatus() || null == raoResultWithAngleMonitoring.getComputationStatus()) {
             businessLogger.warn("Angle monitoring result is failure");
             return DichotomyStepResult.fromNetworkValidationResult(
@@ -199,10 +203,9 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
         }
     }
 
-    private RaoRequest buildRaoRequest(String networkPresignedUrl,
-                                       String scaledNetworkDirPath) {
-        String resultsDestination = REGION + MINIO_SEPARATOR + sweData.getProcessType() + MINIO_SEPARATOR + scaledNetworkDirPath;
-        String raoParametersUrl = getMatchingRaoParametersUrl(direction);
+    private RaoRequest buildRaoRequest(final String networkPresignedUrl, final String scaledNetworkDirPath) {
+        final String resultsDestination = REGION + MINIO_SEPARATOR + sweData.getProcessType() + MINIO_SEPARATOR + scaledNetworkDirPath;
+        final String raoParametersUrl = getMatchingRaoParametersUrl(direction);
         return new RaoRequest.RaoRequestBuilder()
                 .withId(sweData.getId())
                 .withRunId(sweData.getRunId())
@@ -214,14 +217,13 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
                 .build();
     }
 
-    private String generateScaledNetworkDirPath(Network network) {
-        String basePath = fileExporter.makeDestinationDichotomyPath(sweData.getTimestamp(), FileExporter.FileKind.ARTIFACTS, direction);
-        String variantName = network.getVariantManager().getWorkingVariantId();
+    private String generateScaledNetworkDirPath(final Network network) {
+        final String basePath = fileExporter.makeDestinationDichotomyPath(sweData.getTimestamp(), FileExporter.FileKind.ARTIFACTS, direction);
+        final String variantName = network.getVariantManager().getWorkingVariantId();
         return String.format("%s/%s-%s/", basePath, ++variantCounter, variantName);
     }
 
-    private String getMatchingCracPath(DichotomyDirection direction,
-                                       SweData sweData) {
+    private String getMatchingCracPath(final DichotomyDirection direction, final SweData sweData) {
         if (direction.equals(DichotomyDirection.ES_FR) || direction.equals(DichotomyDirection.FR_ES)) {
             return sweData.getJsonCracPathFrEs();
         } else if (direction.equals(DichotomyDirection.ES_PT) || direction.equals(DichotomyDirection.PT_ES)) {
@@ -230,7 +232,7 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
         throw new SweInvalidDataException("Unknown direction");
     }
 
-    private String getMatchingRaoParametersUrl(DichotomyDirection direction) {
+    private String getMatchingRaoParametersUrl(final DichotomyDirection direction) {
         if (direction.equals(DichotomyDirection.ES_FR) || direction.equals(DichotomyDirection.FR_ES)) {
             return sweData.getRaoParametersEsFrUrl();
         } else if (direction.equals(DichotomyDirection.ES_PT) || direction.equals(DichotomyDirection.PT_ES)) {

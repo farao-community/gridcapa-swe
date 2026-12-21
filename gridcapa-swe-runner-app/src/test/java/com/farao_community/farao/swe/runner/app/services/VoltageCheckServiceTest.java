@@ -56,6 +56,9 @@ class VoltageCheckServiceTest {
     @MockitoBean
     private FileExporter fileExporter;
 
+    @MockitoBean
+    private RaoParametersService raoParametersService;
+
     private final SweTaskParameters sweTaskParameters = SweTaskParametersTestUtil.getSweTaskParameters();
 
     @Test
@@ -111,7 +114,7 @@ class VoltageCheckServiceTest {
         Mockito.when(step.getRaoResult()).thenReturn(raoResult);
         Mockito.when(data.getRaoResponse()).thenReturn(raoResponse);
         Mockito.when(raoResponse.getNetworkWithPraFileUrl()).thenReturn(getClass().getResource(TEST_URL).toURI().toString());
-        Mockito.when(fileExporter.getSweRaoParameters(sweTaskParameters)).thenReturn(Mockito.mock(RaoParameters.class));
+        Mockito.when(raoParametersService.getSweRaoParameters(sweTaskParameters)).thenReturn(Mockito.mock(RaoParameters.class));
         Optional<RaoResult> result = service.runVoltageCheck(sweData, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
         assertTrue(result.isPresent());
     }
@@ -160,9 +163,9 @@ class VoltageCheckServiceTest {
         Crac crac = Mockito.mock(Crac.class);
         Set<VoltageCnec> constrainedElements = Set.of(vc);
         Mockito.when(crac.getVoltageCnecs()).thenReturn(constrainedElements);
-        Mockito.when(result.getMinVoltage(any(), any(),  any())).thenReturn(0d);
+        Mockito.when(result.getMinVoltage(any(), any(), any())).thenReturn(0d);
         Mockito.when(vc.getLowerBound(Unit.KILOVOLT)).thenReturn(Optional.of(100d));
-        Mockito.when(result.getMaxVoltage(any(), any(),  any())).thenReturn(600d);
+        Mockito.when(result.getMaxVoltage(any(), any(), any())).thenReturn(600d);
         Mockito.when(vc.getUpperBound(Unit.KILOVOLT)).thenReturn(Optional.of(500d));
         Mockito.when(vc.getNetworkElementId()).thenReturn("VL1");
         Network network = Mockito.mock(Network.class);

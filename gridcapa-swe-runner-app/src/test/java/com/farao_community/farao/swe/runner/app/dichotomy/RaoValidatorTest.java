@@ -22,6 +22,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweDichotomyValidationDat
 import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.services.FileExporter;
 import com.farao_community.farao.swe.runner.app.services.FileImporter;
+import com.farao_community.farao.swe.runner.app.services.RaoParametersService;
 import com.powsybl.glsk.cim.CimGlskDocument;
 import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.network.Network;
@@ -69,6 +70,8 @@ class RaoValidatorTest {
     @MockitoBean
     private FileImporter fileImporter;
     @MockitoBean
+    private RaoParametersService raoParametersService;
+    @MockitoBean
     private RaoRunnerClient raoRunnerClient;
     @MockitoBean
     private Logger businessLogger;
@@ -98,7 +101,7 @@ class RaoValidatorTest {
 
     @Test
     void simpleTestPortugalSecureWithAngleCheckParameterTrue() throws RaoFailureException {
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.ES_PT, true, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.ES_PT, true, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
@@ -116,14 +119,14 @@ class RaoValidatorTest {
         when(sweData.getTimestamp()).thenReturn(OffsetDateTime.now());
         when(cimCracCreationContext.getCrac()).thenReturn(crac);
         when(fileImporter.importCimGlskDocument(anyString())).thenReturn(cimGlskDocument);
-        ZonalData zonalDataMock = Mockito.mock(ZonalData.class);
+        final ZonalData zonalDataMock = Mockito.mock(ZonalData.class);
         when(cimGlskDocument.getZonalScalable(network)).thenReturn(zonalDataMock);
-        DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
+        final DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
         when(lastStepMock.getRaoResult()).thenReturn(raoResult);
-        when(fileExporter.getSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
+        when(raoParametersService.getSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
 
         try {
-            DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
+            final DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
             assertNotNull(result);
             assertFalse(result.isFailed());
             assertEquals(SweDichotomyValidationData.AngleMonitoringStatus.SECURE, result.getValidationData().getAngleMonitoringStatus());
@@ -134,7 +137,7 @@ class RaoValidatorTest {
 
     @Test
     void simpleTestPortugalUnsecureWithAngleCheckParameterTrue() throws RaoFailureException {
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.ES_PT, true, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.ES_PT, true, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
@@ -150,7 +153,7 @@ class RaoValidatorTest {
         when(fileImporter.importCimGlskDocument(anyString())).thenReturn(cimGlskDocument);
         when(sweData.getTimestamp()).thenReturn(OffsetDateTime.now());
         try {
-            DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
+            final DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
             assertNotNull(result);
             assertFalse(result.isFailed());
             assertEquals(SweDichotomyValidationData.AngleMonitoringStatus.NONE, result.getValidationData().getAngleMonitoringStatus());
@@ -161,7 +164,7 @@ class RaoValidatorTest {
 
     @Test
     void simpleTestPortugal3() throws RaoFailureException {
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.PT_ES, true, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.PT_ES, true, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
@@ -178,14 +181,14 @@ class RaoValidatorTest {
         when(cimCracCreationContext.getCrac()).thenReturn(crac);
         when(fileImporter.importCimGlskDocument(anyString())).thenReturn(cimGlskDocument);
         when(sweData.getTimestamp()).thenReturn(OffsetDateTime.now());
-        ZonalData zonalDataMock = Mockito.mock(ZonalData.class);
+        final ZonalData zonalDataMock = Mockito.mock(ZonalData.class);
         when(cimGlskDocument.getZonalScalable(network)).thenReturn(zonalDataMock);
-        DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
+        final DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
         when(lastStepMock.getRaoResult()).thenReturn(raoResult);
-//        when(RaoParameters.load(ReportNode.NO_OP)).thenReturn(raoParameters);
+        when(raoParametersService.getSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
 
         try {
-            DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
+            final DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
             assertNotNull(result);
             assertFalse(result.isFailed());
             assertEquals(SweDichotomyValidationData.AngleMonitoringStatus.SECURE, result.getValidationData().getAngleMonitoringStatus());
@@ -197,12 +200,12 @@ class RaoValidatorTest {
     @Test
     void simpleTestFranceWithAngleCheckParameterTrue() throws RaoFailureException {
 
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.FR_ES, true, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.FR_ES, true, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
         when(fileExporter.saveNetworkInArtifact(any(Network.class), anyString(), anyString(), any(OffsetDateTime.class), any(ProcessType.class))).thenReturn("an-url");
-        when(fileExporter.getSweRaoParameters(any())).thenCallRealMethod();
+        when(raoParametersService.getSweRaoParameters(any())).thenCallRealMethod();
         when(raoRunnerClient.runRao(any(RaoRequest.class))).thenReturn(raoResponse);
         when(raoResponse.getRaoResultFileUrl()).thenReturn("http://result-file-url");
         when(raoResponse.getCracFileUrl()).thenReturn("crac-file-url");
@@ -216,7 +219,7 @@ class RaoValidatorTest {
         when(fileImporter.importCimGlskDocument(anyString())).thenReturn(cimGlskDocument);
         when(sweData.getTimestamp()).thenReturn(OffsetDateTime.now());
         try {
-            DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
+            final DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
             assertNotNull(result);
             assertFalse(result.isFailed());
             assertNull(result.getRaoResult().getExtension(AngleResult.class));
@@ -228,7 +231,7 @@ class RaoValidatorTest {
 
     @Test
     void simpleTestPortugalWithAngleCheckParameterFalse() throws RaoFailureException {
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
@@ -245,7 +248,7 @@ class RaoValidatorTest {
         when(fileImporter.importCimGlskDocument(anyString())).thenReturn(cimGlskDocument);
         when(sweData.getTimestamp()).thenReturn(OffsetDateTime.now());
         try {
-            DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
+            final DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, null);
             assertNotNull(result);
             assertFalse(result.isFailed());
             assertNull(result.getRaoResult().getExtension(AngleResult.class));
@@ -257,7 +260,7 @@ class RaoValidatorTest {
 
     @Test
     void simpleTestSoftInterruption() {
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
@@ -272,7 +275,7 @@ class RaoValidatorTest {
     @Test
     void simpleTestRaoFailure() {
         final RaoFailureResponse raoFailureResponse = new RaoFailureResponse.Builder().withId("id").withErrorMessage("error").build();
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
@@ -285,7 +288,7 @@ class RaoValidatorTest {
 
     @Test
     void simpleTestRunRaoThrowsException() {
-        RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
+        final RaoValidator raoValidator = new RaoValidator(fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, DichotomyDirection.ES_PT, false, businessLogger, sweTaskParameters, pstConfiguration);
         when(network.getVariantManager()).thenReturn(variantManager);
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
