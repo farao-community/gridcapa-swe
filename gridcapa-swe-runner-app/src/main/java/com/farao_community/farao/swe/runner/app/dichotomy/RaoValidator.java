@@ -145,8 +145,9 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
         try {
             final Crac crac = sweData.getCracFrEs().getCrac();
             network.getVariantManager().setWorkingVariant(scaledNetworkVariantId);
-            final RaoResult raoResultWithPstRegulation = PstRegulation.regulatePsts(network, crac, raoResult, raoParameters,
-                    pstsToRegulate, businessLogger);
+            final RaoResult raoResultWithPstRegulation = PstRegulation.regulatePsts(
+                    network, crac, raoResult, raoParameters, pstsToRegulate, businessLogger
+            );
             return DichotomyStepResult.fromNetworkValidationResult(raoResultWithPstRegulation, new SweDichotomyValidationData(raoResponse, SweDichotomyValidationData.AngleMonitoringStatus.NONE));
         } catch (final Exception e) {
             businessLogger.warn("PST Regulation failed", e);

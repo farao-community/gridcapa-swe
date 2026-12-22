@@ -158,14 +158,22 @@ public class FileExporter {
         return makeDestinationMinioPath(offsetDateTime, filekind) + direction + MINIO_SEPARATOR;
     }
 
-    public String saveNetworkInArtifact(final Network network, final String networkFilePath, final String fileType,
-                                        final OffsetDateTime processTargetDateTime, final ProcessType processType) {
+    public String saveNetworkInArtifact(final Network network,
+                                        final String networkFilePath,
+                                        final String fileType,
+                                        final OffsetDateTime processTargetDateTime,
+                                        final ProcessType processType) {
         exportAndUploadNetwork(network, XIIDM, GridcapaFileGroup.ARTIFACT, networkFilePath, fileType, processTargetDateTime, processType);
         return minioAdapter.generatePreSignedUrl(networkFilePath);
     }
 
-    String exportAndUploadNetwork(final Network network, final String format, final GridcapaFileGroup fileGroup,
-                                  final String filePath, final String fileType, final OffsetDateTime offsetDateTime, final ProcessType processType) {
+    String exportAndUploadNetwork(final Network network,
+                                  final String format,
+                                  final GridcapaFileGroup fileGroup,
+                                  final String filePath,
+                                  final String fileType,
+                                  final OffsetDateTime offsetDateTime,
+                                  final ProcessType processType) {
         try (InputStream is = getNetworkInputStream(network, format)) {
             switch (fileGroup) {
                 case OUTPUT ->
@@ -197,8 +205,10 @@ public class FileExporter {
         };
     }
 
-    public String saveRaoParameters(final RaoParameters raoParameters, final OffsetDateTime timestamp,
-                                    final ProcessType processType, final DichotomyDirection direction) {
+    public String saveRaoParameters(final RaoParameters raoParameters,
+                                    final OffsetDateTime timestamp,
+                                    final ProcessType processType,
+                                    final DichotomyDirection direction) {
         final ByteArrayOutputStream baos = new ByteArrayOutputStream();
         JsonRaoParameters.write(raoParameters, baos, ReportNode.NO_OP);
         final String raoParametersFileName = String.format(RAO_PARAMETERS_FILE_NAME, direction);
