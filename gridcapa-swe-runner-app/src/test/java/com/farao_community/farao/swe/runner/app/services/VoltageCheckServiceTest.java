@@ -114,7 +114,7 @@ class VoltageCheckServiceTest {
         Mockito.when(step.getRaoResult()).thenReturn(raoResult);
         Mockito.when(data.getRaoResponse()).thenReturn(raoResponse);
         Mockito.when(raoResponse.getNetworkWithPraFileUrl()).thenReturn(getClass().getResource(TEST_URL).toURI().toString());
-        Mockito.when(raoParametersService.getSweRaoParameters(sweTaskParameters)).thenReturn(Mockito.mock(RaoParameters.class));
+        Mockito.when(raoParametersService.createSweRaoParameters(sweTaskParameters)).thenReturn(Mockito.mock(RaoParameters.class));
         Optional<RaoResult> result = service.runVoltageCheck(sweData, dicho, sweTaskParameters, DichotomyDirection.ES_FR);
         assertTrue(result.isPresent());
     }

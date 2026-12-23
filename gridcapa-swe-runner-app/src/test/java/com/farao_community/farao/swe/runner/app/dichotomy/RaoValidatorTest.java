@@ -123,7 +123,7 @@ class RaoValidatorTest {
         when(cimGlskDocument.getZonalScalable(network)).thenReturn(zonalDataMock);
         final DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
         when(lastStepMock.getRaoResult()).thenReturn(raoResult);
-        when(raoParametersService.getSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
+        when(raoParametersService.createSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
 
         try {
             final DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
@@ -185,7 +185,7 @@ class RaoValidatorTest {
         when(cimGlskDocument.getZonalScalable(network)).thenReturn(zonalDataMock);
         final DichotomyStepResult<SweDichotomyValidationData> lastStepMock = Mockito.mock(DichotomyStepResult.class);
         when(lastStepMock.getRaoResult()).thenReturn(raoResult);
-        when(raoParametersService.getSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
+        when(raoParametersService.createSweRaoParameters(sweTaskParameters)).thenReturn(raoParameters);
 
         try {
             final DichotomyStepResult<SweDichotomyValidationData> result = raoValidator.validateNetwork(network, lastStepMock);
@@ -205,7 +205,7 @@ class RaoValidatorTest {
         when(network.getNameOrId()).thenReturn("network-id");
         when(variantManager.getWorkingVariantId()).thenReturn("variant-id");
         when(fileExporter.saveNetworkInArtifact(any(Network.class), anyString(), anyString(), any(OffsetDateTime.class), any(ProcessType.class))).thenReturn("an-url");
-        when(raoParametersService.getSweRaoParameters(any())).thenCallRealMethod();
+        when(raoParametersService.createSweRaoParameters(any())).thenCallRealMethod();
         when(raoRunnerClient.runRao(any(RaoRequest.class))).thenReturn(raoResponse);
         when(raoResponse.getRaoResultFileUrl()).thenReturn("http://result-file-url");
         when(raoResponse.getCracFileUrl()).thenReturn("crac-file-url");

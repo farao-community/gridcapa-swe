@@ -17,11 +17,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class RaoParametersService {
 
-    public RaoParameters createRaoParameters(final SweTaskParameters sweTaskParameters) {
-        return getSweRaoParameters(sweTaskParameters);
-    }
-
-    public RaoParameters getSweRaoParameters(final SweTaskParameters sweTaskParameters) {
+    public RaoParameters createSweRaoParameters(final SweTaskParameters sweTaskParameters) {
         final RaoParameters raoParameters = RaoParameters.load(ReportNode.NO_OP);
         if (sweTaskParameters.isSecondPreventiveRaoDisabled() && raoParameters.hasExtension(OpenRaoSearchTreeParameters.class)) {
             raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getSecondPreventiveRaoParameters().setExecutionCondition(SecondPreventiveRaoParameters.ExecutionCondition.DISABLED);

@@ -80,7 +80,7 @@ public class FilesService {
         final Crac cracEsPt = cracCreationContextEsPt.getCrac();
         final String jsonCracPathFrEs = fileExporter.saveCracInJsonFormat(cracFrEs, "cracFrEs.json", targetProcessDateTime, sweRequest.getProcessType());
         final String jsonCracPathEsPt = fileExporter.saveCracInJsonFormat(cracEsPt, "cracEsPt.json", targetProcessDateTime, sweRequest.getProcessType());
-        final RaoParameters raoParameters = raoParametersService.createRaoParameters(sweTaskParameters);
+        final RaoParameters raoParameters = raoParametersService.createSweRaoParameters(sweTaskParameters);
         final String raoParametersEsFrUrl = fileExporter.saveRaoParameters(raoParameters, targetProcessDateTime, sweRequest.getProcessType(), DichotomyDirection.ES_FR);
         final String raoParametersEsPtUrl = fileExporter.saveRaoParameters(raoParameters, targetProcessDateTime, sweRequest.getProcessType(), DichotomyDirection.ES_PT);
         final EnumMap<CgmesFileType, SweFileResource> mapCgmesInputFiles = fillMapCgmesInputFiles(sweRequest);

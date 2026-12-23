@@ -120,7 +120,7 @@ public class RaoValidator implements NetworkValidator<SweDichotomyValidationData
                     raoResponse.getRaoResultFileUrl(),
                     fileImporter.importCracFromJson(raoResponse.getCracFileUrl(), network)
             );
-            final RaoParameters raoParameters = raoParametersService.getSweRaoParameters(sweTaskParameters);
+            final RaoParameters raoParameters = raoParametersService.createSweRaoParameters(sweTaskParameters);
             if (this.runAngleCheck && isPortugalInDirection() && raoResult.isSecure(PhysicalParameter.FLOW)) {
                 return runAngleMonitoring(network, raoResult, raoParameters, raoResponse);
             } else if (!isPortugalInDirection()) {

@@ -110,16 +110,20 @@ public class DichotomyRunner {
         final boolean glskCheck = sweTaskParameters.isRunGlskChecksBeforeLoadFlow();
 
         return switch (direction) {
-            case ES_FR -> new DichotomyParameters(sweTaskParameters.getMinTtcEsFr(), sweTaskParameters.getMaxTtcEsFr(),
+            case ES_FR -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcEsFr(), sweTaskParameters.getMaxTtcEsFr(),
                     sweTaskParameters.getDichotomyPrecisionEsFr(),
                     angleCheck, glskCheck);
-            case FR_ES -> new DichotomyParameters(sweTaskParameters.getMinTtcFrEs(), sweTaskParameters.getMaxTtcFrEs(),
+            case FR_ES -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcFrEs(), sweTaskParameters.getMaxTtcFrEs(),
                     sweTaskParameters.getDichotomyPrecisionFrEs(),
                     angleCheck, glskCheck);
-            case ES_PT -> new DichotomyParameters(sweTaskParameters.getMinTtcEsPt(), sweTaskParameters.getMaxTtcEsPt(),
+            case ES_PT -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcEsPt(), sweTaskParameters.getMaxTtcEsPt(),
                     sweTaskParameters.getDichotomyPrecisionEsPt(),
                     angleCheck, glskCheck);
-            case PT_ES -> new DichotomyParameters(sweTaskParameters.getMinTtcPtEs(), sweTaskParameters.getMaxTtcPtEs(),
+            case PT_ES -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcPtEs(), sweTaskParameters.getMaxTtcPtEs(),
                     sweTaskParameters.getDichotomyPrecisionPtEs(),
                     angleCheck, glskCheck);
         };
