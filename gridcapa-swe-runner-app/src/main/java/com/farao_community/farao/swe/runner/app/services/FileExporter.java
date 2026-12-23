@@ -14,7 +14,6 @@ import com.farao_community.farao.gridcapa_swe_commons.resource.ProcessType;
 import com.farao_community.farao.minio_adapter.starter.GridcapaFileGroup;
 import com.farao_community.farao.minio_adapter.starter.MinioAdapter;
 import com.farao_community.farao.swe.runner.app.domain.SweData;
-import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.voltage.VoltageResultMapper;
 import com.farao_community.farao.swe.runner.app.voltage.json.FailureVoltageCheckResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,10 +22,9 @@ import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
@@ -46,8 +44,6 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-
-import static com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters.ExecutionCondition;
 
 /**
  * @author Marc Schwitzguébel {@literal <marc.schwitzguebel at rte-france.com>}
@@ -76,8 +72,8 @@ public class FileExporter {
         this.processConfiguration = processConfiguration;
     }
 
-    public void saveMergedNetworkWithHvdc(Network network, OffsetDateTime targetDateTime) {
-        MemDataSource memDataSource = new MemDataSource();
+    public void saveMergedNetworkWithHvdc(final Network network, final OffsetDateTime targetDateTime) {
+        final MemDataSource memDataSource = new MemDataSource();
         network.write(XIIDM, new Properties(), memDataSource);
         InputStream xiidm;
         try {
@@ -92,7 +88,7 @@ public class FileExporter {
      * Saves Crac in Json format to MinIO
      */
     public String saveCracInJsonFormat(Crac crac, String targetName, OffsetDateTime processTargetDateTime, ProcessType processType) {
-        MemDataSource memDataSource = new MemDataSource();
+        final MemDataSource memDataSource = new MemDataSource();
         try (OutputStream os = memDataSource.newOutputStream(targetName, false)) {
             crac.write("JSON", os);
         } catch (IOException e) {
@@ -108,21 +104,21 @@ public class FileExporter {
         return minioAdapter.generatePreSignedUrl(cracPath);
     }
 
-    public String saveVoltageMonitoringResultInJsonZip(RaoResultWithVoltageMonitoring result,
-                                                       String targetName,
-                                                       OffsetDateTime processTargetDateTime,
-                                                       ProcessType processType,
-                                                       String fileType,
-                                                       Crac crac) {
-        MemDataSource memDataSource = new MemDataSource();
+    public String saveVoltageMonitoringResultInJsonZip(final RaoResult result,
+                                                       final String targetName,
+                                                       final OffsetDateTime processTargetDateTime,
+                                                       final ProcessType processType,
+                                                       final String fileType,
+                                                       final Crac crac) {
+        final MemDataSource memDataSource = new MemDataSource();
         try (OutputStream os = memDataSource.newOutputStream(targetName, false)) {
-            Object resultToWrite = getVoltageMonitoringResult(result, crac);
-            ObjectWriter objectWriter = new ObjectMapper().writer().withDefaultPrettyPrinter();
+            final Object resultToWrite = getVoltageMonitoringResult(result, crac);
+            final ObjectWriter objectWriter = new ObjectMapper().writer().withDefaultPrettyPrinter();
             zipSingleFile(os, objectWriter.writeValueAsBytes(resultToWrite), zipTargetNameChangeExtension(targetName, ".json"));
         } catch (IOException e) {
             throw new SweInvalidDataException("Error while trying to save voltage monitoring result file.", e);
         }
-        String voltageResultPath = makeDestinationMinioPath(processTargetDateTime, FileKind.OUTPUTS) + targetName;
+        final String voltageResultPath = makeDestinationMinioPath(processTargetDateTime, FileKind.OUTPUTS) + targetName;
         try (InputStream is = memDataSource.newInputStream(targetName)) {
             minioAdapter.uploadOutputForTimestamp(voltageResultPath, is, adaptTargetProcessName(processType), fileType, processTargetDateTime);
         } catch (IOException e) {
@@ -131,18 +127,18 @@ public class FileExporter {
         return minioAdapter.generatePreSignedUrl(voltageResultPath);
     }
 
-    private Object getVoltageMonitoringResult(RaoResultWithVoltageMonitoring result, Crac crac) {
+    private Object getVoltageMonitoringResult(final RaoResult result, final Crac crac) {
         return result != null ? voltageResultMapper.mapVoltageResult(result, crac) : new FailureVoltageCheckResult();
     }
 
-    public String zipTargetNameChangeExtension(String targetName, String extension) {
+    public String zipTargetNameChangeExtension(final String targetName, final String extension) {
         if (StringUtils.isNotBlank(targetName) && targetName.toLowerCase().contains(ZIP_EXT)) {
             return Strings.CI.replace(targetName, ZIP_EXT, extension);
         }
         return targetName;
     }
 
-    public void zipSingleFile(OutputStream os, byte[] fileContent, String fileName) {
+    public void zipSingleFile(final OutputStream os, final byte[] fileContent, final String fileName) {
         try (ZipOutputStream zipOs = new ZipOutputStream(os)) {
             zipOs.putNextEntry(new ZipEntry(fileName));
             zipOs.write(fileContent);
@@ -152,22 +148,32 @@ public class FileExporter {
         }
     }
 
-    public String makeDestinationMinioPath(OffsetDateTime offsetDateTime, FileKind filekind) {
-        ZonedDateTime targetDateTime = offsetDateTime.atZoneSameInstant(ZoneId.of(processConfiguration.getZoneId()));
-        DateTimeFormatter df = DateTimeFormatter.ofPattern(MINIO_DESTINATION_PATH_REGEX);
+    public String makeDestinationMinioPath(final OffsetDateTime offsetDateTime, final FileKind filekind) {
+        final ZonedDateTime targetDateTime = offsetDateTime.atZoneSameInstant(ZoneId.of(processConfiguration.getZoneId()));
+        final DateTimeFormatter df = DateTimeFormatter.ofPattern(MINIO_DESTINATION_PATH_REGEX);
         return df.format(targetDateTime).replace("[filekind]", filekind.name());
     }
 
-    public String makeDestinationDichotomyPath(OffsetDateTime offsetDateTime, FileKind filekind, DichotomyDirection direction) {
+    public String makeDestinationDichotomyPath(final OffsetDateTime offsetDateTime, final FileKind filekind, final DichotomyDirection direction) {
         return makeDestinationMinioPath(offsetDateTime, filekind) + direction + MINIO_SEPARATOR;
     }
 
-    public String saveNetworkInArtifact(Network network, String networkFilePath, String fileType, OffsetDateTime processTargetDateTime, ProcessType processType) {
+    public String saveNetworkInArtifact(final Network network,
+                                        final String networkFilePath,
+                                        final String fileType,
+                                        final OffsetDateTime processTargetDateTime,
+                                        final ProcessType processType) {
         exportAndUploadNetwork(network, XIIDM, GridcapaFileGroup.ARTIFACT, networkFilePath, fileType, processTargetDateTime, processType);
         return minioAdapter.generatePreSignedUrl(networkFilePath);
     }
 
-    String exportAndUploadNetwork(Network network, String format, GridcapaFileGroup fileGroup, String filePath, String fileType, OffsetDateTime offsetDateTime, ProcessType processType) {
+    String exportAndUploadNetwork(final Network network,
+                                  final String format,
+                                  final GridcapaFileGroup fileGroup,
+                                  final String filePath,
+                                  final String fileType,
+                                  final OffsetDateTime offsetDateTime,
+                                  final ProcessType processType) {
         try (InputStream is = getNetworkInputStream(network, format)) {
             switch (fileGroup) {
                 case OUTPUT ->
@@ -183,8 +189,8 @@ public class FileExporter {
         return minioAdapter.generatePreSignedUrl(filePath.replace(":", ""));
     }
 
-    private InputStream getNetworkInputStream(Network network, String format) throws IOException {
-        MemDataSource memDataSource = new MemDataSource();
+    private InputStream getNetworkInputStream(final Network network, final String format) throws IOException {
+        final MemDataSource memDataSource = new MemDataSource();
         return switch (format) {
             case "UCTE" -> {
                 network.write("UCTE", new Properties(), memDataSource);
@@ -199,27 +205,21 @@ public class FileExporter {
         };
     }
 
-    public String saveRaoParameters(OffsetDateTime timestamp, ProcessType processType, SweTaskParameters sweTaskParameters, DichotomyDirection direction) {
-        RaoParameters raoParameters = getSweRaoParameters(sweTaskParameters);
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    public String saveRaoParameters(final RaoParameters raoParameters,
+                                    final OffsetDateTime timestamp,
+                                    final ProcessType processType,
+                                    final DichotomyDirection direction) {
+        final ByteArrayOutputStream baos = new ByteArrayOutputStream();
         JsonRaoParameters.write(raoParameters, baos, ReportNode.NO_OP);
-        String raoParametersFileName = String.format(RAO_PARAMETERS_FILE_NAME, direction);
-        String raoParametersDestinationPath = makeDestinationMinioPath(timestamp, FileKind.ARTIFACTS) + raoParametersFileName;
-        ByteArrayInputStream bais = new ByteArrayInputStream(baos.toByteArray());
+        final String raoParametersFileName = String.format(RAO_PARAMETERS_FILE_NAME, direction);
+        final String raoParametersDestinationPath = makeDestinationMinioPath(timestamp, FileKind.ARTIFACTS) + raoParametersFileName;
+        final ByteArrayInputStream bais = new ByteArrayInputStream(baos.toByteArray());
         minioAdapter.uploadArtifactForTimestamp(raoParametersDestinationPath, bais, processType.toString(), "", timestamp);
         return minioAdapter.generatePreSignedUrl(raoParametersDestinationPath);
     }
 
-    public RaoParameters getSweRaoParameters(final SweTaskParameters sweTaskParameters) {
-        final RaoParameters raoParameters = RaoParameters.load(ReportNode.NO_OP);
-        if (sweTaskParameters.isSecondPreventiveRaoDisabled() && raoParameters.hasExtension(OpenRaoSearchTreeParameters.class)) {
-            raoParameters.getExtension(OpenRaoSearchTreeParameters.class).getSecondPreventiveRaoParameters().setExecutionCondition(ExecutionCondition.DISABLED);
-        }
-        return raoParameters;
-    }
-
-    public String exportTtcDocument(SweData sweData, InputStream inputStream, String filename) {
-        String filePath = makeDestinationMinioPath(sweData.getTimestamp(), FileKind.OUTPUTS) + filename;
+    public String exportTtcDocument(final SweData sweData, final InputStream inputStream, final String filename) {
+        final String filePath = makeDestinationMinioPath(sweData.getTimestamp(), FileKind.OUTPUTS) + filename;
         minioAdapter.uploadOutputForTimestamp(filePath, inputStream, adaptTargetProcessName(sweData.getProcessType()), "TTC", sweData.getTimestamp());
         return minioAdapter.generatePreSignedUrl(filePath);
     }

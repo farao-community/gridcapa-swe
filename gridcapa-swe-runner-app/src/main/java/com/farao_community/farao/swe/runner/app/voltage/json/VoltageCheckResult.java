@@ -6,8 +6,6 @@
  */
 package com.farao_community.farao.swe.runner.app.voltage.json;
 
-import com.powsybl.openrao.data.crac.api.cnec.Cnec;
-
 import java.util.List;
 import java.util.Objects;
 
@@ -16,10 +14,10 @@ import java.util.Objects;
  */
 public class VoltageCheckResult {
 
-    private final Cnec.SecurityStatus status;
+    private final boolean status;
     private final List<VoltageCheckConstraintElement> constraintElements;
 
-    public VoltageCheckResult(Cnec.SecurityStatus status,
+    public VoltageCheckResult(boolean status,
                               List<VoltageCheckConstraintElement> constraintElements) {
         this.status = Objects.requireNonNull(status,
                 "The value of status cannot be null in VoltageCheckResult");
@@ -27,7 +25,7 @@ public class VoltageCheckResult {
                 "The value of constraintElements cannot be null in VoltageCheckResult");
     }
 
-    public Cnec.SecurityStatus getStatus() {
+    public boolean getStatus() {
         return status;
     }
 

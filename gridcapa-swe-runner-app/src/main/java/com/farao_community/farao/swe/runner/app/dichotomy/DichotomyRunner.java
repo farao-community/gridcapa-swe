@@ -20,6 +20,7 @@ import com.farao_community.farao.swe.runner.app.domain.SweTaskParameters;
 import com.farao_community.farao.swe.runner.app.services.FileExporter;
 import com.farao_community.farao.swe.runner.app.services.FileImporter;
 import com.farao_community.farao.swe.runner.app.services.InterruptionService;
+import com.farao_community.farao.swe.runner.app.services.RaoParametersService;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
 import org.slf4j.Logger;
@@ -39,6 +40,7 @@ public class DichotomyRunner {
     private final FileExporter fileExporter;
     private final FileImporter fileImporter;
     private final NetworkShifterProvider networkShifterProvider;
+    private final RaoParametersService raoParametersService;
     private final RaoRunnerClient raoRunnerClient;
     private final InterruptionService interruptionService;
     private final PstConfiguration pstConfiguration;
@@ -49,6 +51,7 @@ public class DichotomyRunner {
                            final FileExporter fileExporter,
                            final FileImporter fileImporter,
                            final NetworkShifterProvider networkShifterProvider,
+                           final RaoParametersService raoParametersService,
                            final RaoRunnerClient raoRunnerClient,
                            final InterruptionService interruptionService,
                            final Logger businessLogger,
@@ -57,6 +60,7 @@ public class DichotomyRunner {
         this.fileExporter = fileExporter;
         this.fileImporter = fileImporter;
         this.networkShifterProvider = networkShifterProvider;
+        this.raoParametersService = raoParametersService;
         this.raoRunnerClient = raoRunnerClient;
         this.interruptionService = interruptionService;
         this.businessLogger = businessLogger;
@@ -70,7 +74,7 @@ public class DichotomyRunner {
         final DichotomyParameters dichotomyParameters = getDichotomyParameters(sweTaskParameters, direction);
         dichotomyLogging.logStartDichotomy(dichotomyParameters);
         final DichotomyEngine<SweDichotomyValidationData> engine =
-            buildDichotomyEngine(sweData, direction, dichotomyParameters, getLoadFlowParameters(sweTaskParameters), sweTaskParameters);
+                buildDichotomyEngine(sweData, direction, dichotomyParameters, getLoadFlowParameters(sweTaskParameters), sweTaskParameters);
 
         final Network networkForDirection = getNetworkByDirection(sweData, direction);
 
@@ -83,22 +87,21 @@ public class DichotomyRunner {
                                                                      final LoadFlowParameters loadFlowParameters,
                                                                      final SweTaskParameters sweTaskParameters) {
         return DichotomyEngine.<SweDichotomyValidationData>builder()
-            .withIndex(new Index<>(parameters.minValue(), parameters.maxValue(), parameters.precision()))
-            .withIndexStrategy(HALF_INDEX_STRATEGY_CONFIGURATION)
-            .withInterruptionStrategy(interruptionService)
-            .withNetworkShifter(networkShifterProvider.get(sweData, direction, loadFlowParameters, parameters.runGlskChecksBeforeLoadFlow()))
-            .withNetworkValidator(getNetworkValidator(sweData, direction, parameters.runAngleCheck(), loadFlowParameters, sweTaskParameters))
-            .withRunId(sweData.getId())
-            .build();
+                .withIndex(new Index<>(parameters.minValue(), parameters.maxValue(), parameters.precision()))
+                .withIndexStrategy(HALF_INDEX_STRATEGY_CONFIGURATION)
+                .withInterruptionStrategy(interruptionService)
+                .withNetworkShifter(networkShifterProvider.get(sweData, direction, loadFlowParameters, parameters.runGlskChecksBeforeLoadFlow()))
+                .withNetworkValidator(getNetworkValidator(sweData, direction, parameters.runAngleCheck(), sweTaskParameters))
+                .withRunId(sweData.getId())
+                .build();
     }
 
     private NetworkValidator<SweDichotomyValidationData> getNetworkValidator(final SweData sweData,
                                                                              final DichotomyDirection direction,
                                                                              final boolean runAngleCheck,
-                                                                             final LoadFlowParameters loadFlowParameters,
                                                                              final SweTaskParameters sweTaskParameters) {
         return new RaoValidator(
-            fileExporter, fileImporter, raoRunnerClient, sweData, direction, runAngleCheck, loadFlowParameters, businessLogger, sweTaskParameters, pstConfiguration
+                fileExporter, fileImporter, raoParametersService, raoRunnerClient, sweData, direction, runAngleCheck, businessLogger, sweTaskParameters, pstConfiguration
         );
     }
 
@@ -107,18 +110,22 @@ public class DichotomyRunner {
         final boolean glskCheck = sweTaskParameters.isRunGlskChecksBeforeLoadFlow();
 
         return switch (direction) {
-            case ES_FR -> new DichotomyParameters(sweTaskParameters.getMinTtcEsFr(), sweTaskParameters.getMaxTtcEsFr(),
-                                                  sweTaskParameters.getDichotomyPrecisionEsFr(),
-                                                  angleCheck, glskCheck);
-            case FR_ES -> new DichotomyParameters(sweTaskParameters.getMinTtcFrEs(), sweTaskParameters.getMaxTtcFrEs(),
-                                                  sweTaskParameters.getDichotomyPrecisionFrEs(),
-                                                  angleCheck, glskCheck);
-            case ES_PT -> new DichotomyParameters(sweTaskParameters.getMinTtcEsPt(), sweTaskParameters.getMaxTtcEsPt(),
-                                                  sweTaskParameters.getDichotomyPrecisionEsPt(),
-                                                  angleCheck, glskCheck);
-            case PT_ES -> new DichotomyParameters(sweTaskParameters.getMinTtcPtEs(), sweTaskParameters.getMaxTtcPtEs(),
-                                                  sweTaskParameters.getDichotomyPrecisionPtEs(),
-                                                  angleCheck, glskCheck);
+            case ES_FR -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcEsFr(), sweTaskParameters.getMaxTtcEsFr(),
+                    sweTaskParameters.getDichotomyPrecisionEsFr(),
+                    angleCheck, glskCheck);
+            case FR_ES -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcFrEs(), sweTaskParameters.getMaxTtcFrEs(),
+                    sweTaskParameters.getDichotomyPrecisionFrEs(),
+                    angleCheck, glskCheck);
+            case ES_PT -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcEsPt(), sweTaskParameters.getMaxTtcEsPt(),
+                    sweTaskParameters.getDichotomyPrecisionEsPt(),
+                    angleCheck, glskCheck);
+            case PT_ES -> new DichotomyParameters(
+                    sweTaskParameters.getMinTtcPtEs(), sweTaskParameters.getMaxTtcPtEs(),
+                    sweTaskParameters.getDichotomyPrecisionPtEs(),
+                    angleCheck, glskCheck);
         };
 
     }

@@ -18,6 +18,7 @@ import com.farao_community.farao.swe.runner.app.services.NetworkService;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openloadflow.OpenLoadFlowParameters;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -80,33 +81,30 @@ class DichotomyRunnerTest {
 
     @BeforeEach
     void setUp() {
-        when(mockEngine.run(any(Network.class)))
-            .thenReturn(mockDichotomyResult);
+        when(mockEngine.run(any(Network.class))).thenReturn(mockDichotomyResult);
         spyDichotomyRunner = spy(dichotomyRunner);
     }
 
     @Test
     void testBuildDichotomyEngine() {
         when(networkShifterProvider.get(anySweData(), anyDirection(), any(LoadFlowParameters.class), anyBoolean()))
-            .thenReturn(networkShifter);
+                .thenReturn(networkShifter);
 
-        when(fileExporter.saveRaoParameters(eq(OffsetDateTime.now()), eq(D2CC), any(SweTaskParameters.class), eq(ES_FR)))
-            .thenReturn("raoParameters.json");
+        when(fileExporter.saveRaoParameters(any(RaoParameters.class), eq(OffsetDateTime.now()), eq(D2CC), eq(ES_FR)))
+                .thenReturn("raoParameters.json");
 
         assertNotNull(dichotomyRunner.buildDichotomyEngine(sweData, ES_FR, dichotomyParameters, loadFlowParameters, sweTaskParameters));
     }
 
     @Test
     void runDichotomyEsFrTest() {
-        when(NetworkService.getNetworkByDirection(sweData, ES_FR))
-            .thenReturn(network);
+        when(NetworkService.getNetworkByDirection(sweData, ES_FR)).thenReturn(network);
 
         final ArgumentCaptor<DichotomyParameters> dichotomyParametersCaptor = ArgumentCaptor.forClass(DichotomyParameters.class);
         final ArgumentCaptor<LoadFlowParameters> loadFlowParametersCaptor = ArgumentCaptor.forClass(LoadFlowParameters.class);
 
-        doReturn(mockEngine)
-            .when(spyDichotomyRunner)
-            .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
+        doReturn(mockEngine).when(spyDichotomyRunner)
+                .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
 
         assertEquals(mockDichotomyResult, spyDichotomyRunner.run(sweData, getSweTaskParameters(), ES_FR));
 
@@ -124,15 +122,13 @@ class DichotomyRunnerTest {
 
     @Test
     void runDichotomyFrEsTest() {
-        when(NetworkService.getNetworkByDirection(sweData, FR_ES))
-            .thenReturn(network);
+        when(NetworkService.getNetworkByDirection(sweData, FR_ES)).thenReturn(network);
 
         final ArgumentCaptor<DichotomyParameters> dichotomyParametersCaptor = ArgumentCaptor.forClass(DichotomyParameters.class);
         final ArgumentCaptor<LoadFlowParameters> loadFlowParametersCaptor = ArgumentCaptor.forClass(LoadFlowParameters.class);
 
-        doReturn(mockEngine)
-            .when(spyDichotomyRunner)
-            .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
+        doReturn(mockEngine).when(spyDichotomyRunner)
+                .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
 
         assertEquals(mockDichotomyResult, spyDichotomyRunner.run(sweData, getSweTaskParameters(), FR_ES));
 
@@ -150,15 +146,13 @@ class DichotomyRunnerTest {
 
     @Test
     void runDichotomyEsPtTest() {
-        when(NetworkService.getNetworkByDirection(sweData, ES_PT))
-            .thenReturn(network);
+        when(NetworkService.getNetworkByDirection(sweData, ES_PT)).thenReturn(network);
 
         final ArgumentCaptor<DichotomyParameters> dichotomyParametersCaptor = ArgumentCaptor.forClass(DichotomyParameters.class);
         final ArgumentCaptor<LoadFlowParameters> loadFlowParametersCaptor = ArgumentCaptor.forClass(LoadFlowParameters.class);
 
-        doReturn(mockEngine)
-            .when(spyDichotomyRunner)
-            .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
+        doReturn(mockEngine).when(spyDichotomyRunner)
+                .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
 
         assertEquals(mockDichotomyResult, spyDichotomyRunner.run(sweData, getSweTaskParameters(), ES_PT));
 
@@ -176,14 +170,12 @@ class DichotomyRunnerTest {
 
     @Test
     void runDichotomyPtEsTest() {
-        when(NetworkService.getNetworkByDirection(sweData, PT_ES))
-            .thenReturn(network);
+        when(NetworkService.getNetworkByDirection(sweData, PT_ES)).thenReturn(network);
         final ArgumentCaptor<DichotomyParameters> dichotomyParametersCaptor = ArgumentCaptor.forClass(DichotomyParameters.class);
         final ArgumentCaptor<LoadFlowParameters> loadFlowParametersCaptor = ArgumentCaptor.forClass(LoadFlowParameters.class);
 
-        doReturn(mockEngine)
-            .when(spyDichotomyRunner)
-            .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
+        doReturn(mockEngine).when(spyDichotomyRunner)
+                .buildDichotomyEngine(anySweData(), anyDirection(), dichotomyParametersCaptor.capture(), loadFlowParametersCaptor.capture(), any(SweTaskParameters.class));
 
         assertEquals(mockDichotomyResult, spyDichotomyRunner.run(sweData, getSweTaskParameters(), PT_ES));
 

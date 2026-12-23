@@ -58,10 +58,10 @@ class PstRegulationTest {
         List<ILoggingEvent> logsList = listAppender.list;
 
         RaoResult raoResultWithPstRegulation = PstRegulation.regulatePsts(network, crac, raoResult, raoParameters, Map.of(
-                                                                                  "FFR1AA1  FFR2AA1  2", "FFR1AA1  FFR2AA1  2",
-                                                                                  "FFR2AA1  FFR3AA1  2", "FFR2AA1  FFR3AA1  2",
-                                                                                  "FFR3AA1  FFR4AA1  2", "FFR3AA1  FFR4AA1  2"),
-                                                                          LOGGER);
+                        "FFR1AA1  FFR2AA1  2", "FFR1AA1  FFR2AA1  2",
+                        "FFR2AA1  FFR3AA1  2", "FFR2AA1  FFR3AA1  2",
+                        "FFR3AA1  FFR4AA1  2", "FFR3AA1  FFR4AA1  2"),
+                LOGGER);
         List<String> logMessages = logsList.stream().map(ILoggingEvent::getFormattedMessage).sorted().toList();
 
         assertEquals("2 PST(s) to regulate: pstFr12, pstFr34", logMessages.get(0));
@@ -75,7 +75,7 @@ class PstRegulationTest {
         assertEquals(-5, raoResultWithPstRegulation.getOptimizedTapOnState(crac.getState("Contingency FR 12", crac.getLastInstant()), pst34));
         assertEquals(
                 "FlowCNEC 'cnecFr34PstCurative - Co12' of contingency scenario 'Contingency FR 12' is overloaded and is the most limiting element, " +
-                "PST regulation has been triggered: pstFr12 (-10 -> -15), pstFr34 (0 -> -5)",
+                        "PST regulation has been triggered: pstFr12 (-10 -> -15), pstFr34 (0 -> -5)",
                 logMessages.get(4)
         );
 
@@ -84,7 +84,7 @@ class PstRegulationTest {
         assertEquals(-5, raoResultWithPstRegulation.getOptimizedTapOnState(crac.getState("Contingency FR 23", crac.getLastInstant()), pst34));
         assertEquals(
                 "FlowCNEC 'cnecFr23PstCurative - Co23' of contingency scenario 'Contingency FR 23' is overloaded and is the most limiting element, " +
-                "PST regulation has been triggered: pstFr12 (0 -> -5), pstFr34 (0 -> -5)",
+                        "PST regulation has been triggered: pstFr12 (0 -> -5), pstFr34 (0 -> -5)",
                 logMessages.get(3)
         );
 
@@ -93,7 +93,7 @@ class PstRegulationTest {
         assertEquals(-15, raoResultWithPstRegulation.getOptimizedTapOnState(crac.getState("Contingency FR 34", crac.getLastInstant()), pst34));
         assertEquals(
                 "FlowCNEC 'cnecFr12PstCurative - Co34' of contingency scenario 'Contingency FR 34' is overloaded and is the most limiting element, " +
-                "PST regulation has been triggered: pstFr12 (0 -> -5)",
+                        "PST regulation has been triggered: pstFr12 (0 -> -5)",
                 logMessages.get(2)
         );
     }
@@ -217,9 +217,9 @@ class PstRegulationTest {
 
         // run PST regulation -> PST will be pushed up to tap position 2 making second PST overloaded in curative
         final RaoResult raoResultWithRegulation = PstRegulation.regulatePsts(network, crac, raoResult, raoParameters, Map.of(
-                                                                                     "BBE1AA1  FFR1AA1  2", "BBE1AA1  FFR1AA1  2",
-                                                                                     "BBE1AA1  FFR1AA1  4", "BBE1AA1  FFR1AA1  4"),
-                                                                             LOGGER);
+                        "BBE1AA1  FFR1AA1  2", "BBE1AA1  FFR1AA1  2",
+                        "BBE1AA1  FFR1AA1  4", "BBE1AA1  FFR1AA1  4"),
+                LOGGER);
 
         assertEquals(79.38, raoResultWithRegulation.getCost(crac.getLastInstant()), 1e-2);
 
